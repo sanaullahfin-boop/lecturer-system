@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Course Feedback · Sanaullah's Classroom</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0D1B2E">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script src="js/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<style>
+.fb-q { display: grid; grid-template-columns: 34px 1fr 120px 36px; gap: 8px; align-items: center; margin-bottom: 6px; }
+.fb-q .num { color: var(--slate); font-size: 13px; text-align: right; }
+.fb-dist { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--parchment-2); min-width: 120px; }
+.fb-dist span { display: block; height: 100%; }
+.fb-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--slate); margin: 6px 0 12px; }
+.fb-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.fb-comments li { padding: 8px 0; border-bottom: 1px solid var(--hairline); list-style: none; }
+@media (max-width: 600px) { .fb-q { grid-template-columns: 24px 1fr 36px; } .fb-q select { grid-column: 2; } }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <aside class="sidebar" data-role="admin" data-active="feedback"></aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div><h1>Course Feedback</h1><div class="today" id="page-sub">Anonymous feedback from students — names are never stored with answers</div></div>
+      <div class="user-chip">
+        <div><div id="admin-name">Loading…</div><span class="logout-link" id="logout-btn">Sign out</span></div>
+        <div class="avatar" id="admin-initial">·</div>
+      </div>
+    </div>
+
+    <div id="fb-list-view">
+      <div class="toolbar">
+        <div class="gap-row"><select id="fb-course" aria-label="Filter by course"><option value="">All courses</option></select></div>
+        <div class="toolbar-actions"><button class="btn btn-primary-sm" id="fb-new">+ New Survey</button></div>
+      </div>
+      <p class="help">Create a survey, press <b>Open</b>, and students see it on their dashboard. Each student can answer once. Answers are saved <b>without</b> any name or roll number; you see only totals, and results appear once at least 3 students have answered.</p>
+      <div class="table-panel">
+        <table class="data-table">
+          <thead><tr><th>Survey</th><th>Course</th><th>Status</th><th class="c">Answered</th><th class="c">Average</th><th></th></tr></thead>
+          <tbody id="fb-body"><tr><td colspan="6"><div class="empty-state"><span class="loading-dot"></span> Loading…</div></td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="fb-result-view" class="hidden">
+      <div class="gap-row no-print" style="justify-content:space-between;margin-bottom:12px;">
+        <a class="link-btn small" href="feedback.html">&larr; All surveys</a>
+        <div class="gap-row"><button class="btn btn-outline" id="fb-excel">Download Excel</button><button class="btn btn-primary-sm" id="fb-print">Print / Save PDF</button></div>
+      </div>
+      <div class="print-only" id="fb-print-head"></div>
+      <div id="fb-result"></div>
+    </div>
+  </main>
+</div>
+
+<div class="modal-backdrop" id="fb-modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="fb-modal-title" style="max-width:760px;">
+    <h2 id="fb-modal-title">New Survey</h2>
+    <form id="fb-form">
+      <input type="hidden" id="fb-id">
+      <div class="form-grid">
+        <div class="field"><label for="fb-f-course">Course</label><select id="fb-f-course" required></select></div>
+        <div class="field"><label for="fb-f-title">Title</label><input type="text" id="fb-f-title" required maxlength="120" placeholder="e.g. Mid-semester feedback"></div>
+      </div>
+      <div class="field" style="margin-top:10px;"><label>Questions <span class="muted small">(rating = 5-point scale from Strongly disagree to Strongly agree)</span></label></div>
+      <div id="fb-questions"></div>
+      <div class="gap-row" style="margin-top:8px;">
+        <button type="button" class="btn btn-outline" id="fb-add-rating">+ Rating question</button>
+        <button type="button" class="btn btn-outline" id="fb-add-text">+ Written question</button>
+        <button type="button" class="link-btn small" id="fb-reset-q">Use the standard questions</button>
+      </div>
+      <div class="form-msg" id="fb-form-msg"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" id="fb-cancel">Cancel</button>
+        <button type="submit" class="btn btn-primary-sm" id="fb-save">Save Survey</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-check-compat.js"></script>
+<script src="js/firebase-keys.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/core.js"></script>
+<script src="js/grading.js"></script>
+<script src="js/feedback.js"></script>
+<script src="js/mobile-nav.js"></script>
+</body>
+</html>

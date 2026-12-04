@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Merit List · Sanaullah's Classroom</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0D1B2E">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script src="js/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<style>
+#cert-out { display: none; }
+@media print {
+  @page { size: A4 landscape; margin: 10mm; }
+  body.printing-certs .app-shell { display: none !important; }
+  body.printing-certs #cert-out { display: block; }
+}
+body.printing-certs #cert-out { display: block; }
+.cert { position: relative; height: 185mm; box-sizing: border-box; border: 3px double #8a6d3b; outline: 6px solid #f3ead7; outline-offset: -14px; padding: 18mm 22mm; text-align: center; color: #1b1b1b; background: #fffdf7; page-break-after: always; font-family: Georgia, 'Times New Roman', serif; }
+.cert:last-child { page-break-after: auto; }
+.cert img { height: 22mm; width: auto; }
+.cert .c-inst { font-size: 20px; font-weight: 700; letter-spacing: .5px; margin-top: 4mm; }
+.cert .c-dept { font-size: 14px; color: #444; }
+.cert .c-title { font-size: 34px; font-weight: 700; color: #8a6d3b; margin: 9mm 0 4mm; letter-spacing: 1px; text-transform: uppercase; }
+.cert .c-pre { font-size: 15px; color: #444; font-style: italic; }
+.cert .c-name { font-size: 32px; font-weight: 700; margin: 4mm 0 1mm; border-bottom: 1px solid #8a6d3b; display: inline-block; padding: 0 12mm 2mm; }
+.cert .c-roll { font-size: 13px; color: #555; font-family: 'IBM Plex Mono', monospace; }
+.cert .c-body { font-size: 16px; margin-top: 6mm; line-height: 1.6; }
+.cert .c-sign { position: absolute; left: 22mm; right: 22mm; bottom: 18mm; display: flex; justify-content: space-between; font-size: 13px; }
+.cert .c-sign div { width: 70mm; border-top: 1px solid #000; padding-top: 2mm; }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <aside class="sidebar" data-role="admin" data-active="merit"></aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div><h1>Merit List &amp; Certificates</h1><div class="today" id="page-sub">Top students by course total or term GPA — and printable certificates</div></div>
+      <div class="user-chip">
+        <div><div id="admin-name">Loading…</div><span class="logout-link" id="logout-btn">Sign out</span></div>
+        <div class="avatar" id="admin-initial">·</div>
+      </div>
+    </div>
+
+    <div class="panel no-print">
+      <div class="filter-row" style="margin-bottom:0;">
+        <div class="field"><label for="mr-scope">Rank by</label><select id="mr-scope"><option value="course">One course (total %)</option><option value="term">Whole term (GPA)</option></select></div>
+        <div class="field grow" id="mr-course-wrap"><label for="mr-course">Course</label><select id="mr-course"></select></div>
+        <div class="field hidden" id="mr-term-wrap"><label for="mr-term">Term</label><select id="mr-term"></select></div>
+        <div class="field"><label for="mr-top">Show</label><select id="mr-top"><option value="3">Top 3</option><option value="5">Top 5</option><option value="10" selected>Top 10</option><option value="0">Everyone</option></select></div>
+        <div class="field"><label class="check-row"><input type="checkbox" id="mr-att"> Leave out students below the attendance requirement</label></div>
+        <div class="field"><button class="btn btn-primary-sm" id="mr-go">Show merit list</button></div>
+      </div>
+      <div class="form-msg" id="mr-msg"></div>
+    </div>
+    <div id="mr-out" class="hidden">
+      <div class="gap-row no-print" style="justify-content:flex-end;margin:12px 0;">
+        <button class="btn btn-outline" id="mr-excel">Download Excel</button>
+        <button class="btn btn-outline" id="mr-print">Print list</button>
+      </div>
+      <div class="print-only" id="mr-print-head"></div>
+      <div class="table-panel"><table class="data-table">
+        <thead><tr><th class="no-print" style="width:36px"><input type="checkbox" id="mr-all" aria-label="Select all for certificates"></th><th>Position</th><th>Roll No.</th><th>Name</th><th class="r" id="mr-score-h">Total</th><th>Grade</th><th class="r">Attendance</th></tr></thead>
+        <tbody id="mr-body"></tbody>
+      </table></div>
+      <div class="brand-print" id="mr-print-sign"></div>
+      <div class="panel no-print" style="margin-top:16px;">
+        <h3>Certificates</h3>
+        <div class="filter-row" style="margin-bottom:0;">
+          <div class="field"><label for="ce-type">Certificate</label><select id="ce-type"><option value="merit">Certificate of Merit (shows position)</option><option value="distinction">Certificate of Distinction</option><option value="achievement">Certificate of Achievement</option><option value="attendance">Certificate of Excellent Attendance</option></select></div>
+          <div class="field grow"><label for="ce-line">Extra line (optional)</label><input type="text" id="ce-line" maxlength="160" placeholder="e.g. for outstanding performance in Financial Management"></div>
+          <div class="field"><label for="ce-date">Date</label><input type="date" id="ce-date"></div>
+          <div class="field"><button class="btn btn-primary-sm" id="ce-go">Print certificates for ticked students</button></div>
+        </div>
+        <div class="form-msg" id="ce-msg"></div>
+      </div>
+    </div>
+    <div id="cert-out"></div>
+  </main>
+</div>
+
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-check-compat.js"></script>
+<script src="js/firebase-keys.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/core.js"></script>
+<script src="js/grading.js"></script>
+<script src="js/merit.js"></script>
+<script src="js/mobile-nav.js"></script>
+</body>
+</html>

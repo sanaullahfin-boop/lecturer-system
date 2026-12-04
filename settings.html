@@ -6,9 +6,13 @@
 <title>Settings · Sanaullah's Classroom</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0D1B2E">
-<link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <script src="js/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -32,8 +36,26 @@
         <div class="field"><label>Department</label><input type="text" id="s-department" placeholder="e.g. Department of Business Administration"></div>
         <div class="field"><label>Institution</label><input type="text" id="s-institution" placeholder="e.g. Kohat University of Science &amp; Technology"></div>
         <div class="field"><label>Active term</label><input type="text" id="s-term" list="s-term-list" placeholder="e.g. Fall 2026"><datalist id="s-term-list"></datalist></div>
+        <div class="field"><label>Your designation (under your signature)</label><input type="text" id="s-designation" placeholder="e.g. Assistant Professor"></div>
+        <div class="field"><label>Second signature (optional)</label><input type="text" id="s-signature2" placeholder="e.g. Head of Department"></div>
+      </div>
+      <div class="logo-row">
+        <div class="logo-preview" id="s-logo-preview" aria-live="polite"><span class="muted small">No logo</span></div>
+        <div>
+          <label class="btn btn-outline" for="s-logo-file" style="cursor:pointer;">Upload university logo</label>
+          <input type="file" id="s-logo-file" accept="image/png,image/jpeg,image/webp" class="visually-hidden">
+          <button type="button" class="btn btn-outline hidden" id="s-logo-remove">Remove logo</button>
+          <p class="help" style="margin:6px 0 0;">Printed at the top of reports, result cards, course plans, the gradebook, course files and certificates. PNG or JPG; it is resized automatically.</p>
+        </div>
       </div>
       <p class="help">Active term: dashboards, attendance and course pickers show only courses of this term (courses with no term are always shown). Leave blank to show everything.</p>
+    </div>
+
+    <div class="panel settings-section" id="features">
+      <h3>Features &amp; Control</h3>
+      <p class="help">Switch any part of the app on or off. A switched-off part disappears from menus and dashboards (yours and your students'), its pages say it is switched off, and the security rules refuse student actions for it. Nothing is deleted — switch it back on and everything is there again. Students see a change within about 10 minutes (or when they reopen the app).</p>
+      <div class="switch-grid" id="feature-switches"></div>
+      <div class="gap-row" style="margin-top:10px;"><button type="button" class="link-btn small" id="features-all-on">Switch everything on</button></div>
     </div>
 
     <div class="panel settings-section" id="attendance">
@@ -53,43 +75,48 @@
       </div>
       <div id="bands-wrap" class="hidden">
         <p class="help">Bands: if attendance is at least <i>Min %</i>, the attendance component scores <i>Score %</i> of its weight. Highest matching band wins.</p>
-        <table class="data-table compact scale-table" style="max-width:420px;"><thead><tr><th>Min attendance %</th><th>Score %</th><th></th></tr></thead><tbody id="bands-body"></tbody></table>
+        <div class="table-scroll"><table class="data-table compact scale-table" style="max-width:420px;"><thead><tr><th>Min attendance %</th><th>Score %</th><th></th></tr></thead><tbody id="bands-body"></tbody></table></div>
         <button class="btn btn-outline" id="btn-add-band" style="margin-top:8px;">+ Add band</button>
       </div>
     </div>
 
     <div class="panel settings-section" id="grading">
       <h3>Gradebook Rules</h3>
-      <p class="help">Default weightage for new courses (each course can override it on the Gradebook tab). Set any weight to 0 to not charge that component at all.</p>
-      <div class="weights-form" id="default-weights"></div>
-      <div class="gap-row" style="margin-bottom:16px;"><span class="muted small">Total: <b id="dw-sum">100</b></span>
-        <button class="btn btn-outline" id="btn-apply-weights-all">Apply these weights to ALL courses</button></div>
+      <p class="help"><b>Marks for each category.</b> These are marks, not percentages, and they do not have to add up to 100.
+        Example: Attendance 10 + Assignments 10 + Presentations 5 + Mid-term 25 = every course total is out of <b>50</b>.
+        Untick <b>Count</b> for a category that is not in your hands yet (e.g. <i>External exam — 50</i>): it stays listed but is left out of the total.
+        Add your own categories (Mid-term, Sessional, Class participation, Lab, Project…) and, on each quiz, assignment or exam, choose which category it <b>counts in</b>.
+        Each course can use different marks on the Gradebook page.</p>
+      <div class="table-scroll"><table class="data-table compact cat-table"><thead><tr><th class="c">Count</th><th>Category</th><th class="r">Marks</th><th class="r" title="Drop each student's lowest N in this category">Drop lowest</th><th></th><th></th></tr></thead><tbody id="cat-body"></tbody></table></div>
+      <div class="gap-row" style="margin:10px 0 16px;">
+        <button class="btn btn-outline" id="btn-add-cat">+ Add category</button>
+        <span class="muted small">Course total: <b id="dw-sum">100</b> marks</span>
+        <button class="btn btn-outline" id="btn-apply-weights-all">Use these marks for ALL courses</button></div>
 
-      <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));">
-        <div class="field"><label>Components with no marks yet</label>
-          <select id="s-missing"><option value="rescale">Leave out &amp; rescale (fair during the semester)</option><option value="zero">Count as zero (strict, for final results)</option></select></div>
-        <div class="field"><label>Blank mark for a student</label>
-          <select id="s-blank"><option value="ignore">Ignore (means not graded yet)</option><option value="zero">Zero once the due date has passed</option></select></div>
-        <div class="field"><label>Combine several quizzes/assignments by</label>
+      <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));">
+        <div class="field"><label for="s-missing">Category with nothing marked yet</label>
+          <select id="s-missing"><option value="zero">Count as 0 marks (total = marks so far out of the full total)</option><option value="rescale">Leave it out until something is marked (total = % of what is marked so far)</option></select></div>
+        <div class="field"><label for="s-blank">A student's blank mark on an assessment</label>
+          <select id="s-blank"><option value="ignore">Leave out (not graded yet)</option><option value="zero">0 marks once the due date has passed</option><option value="zeroAlways">Always 0 marks (blank = not done)</option></select></div>
+        <div class="field"><label for="s-aggregation">Combine several items in one category by</label>
           <select id="s-aggregation"><option value="average">Average of percentages (each item equal)</option><option value="sum">Total marks (bigger items count more)</option></select></div>
-        <div class="field"><label>Pass mark (%)</label><input type="number" id="s-pass" min="0" max="100"></div>
-        <div class="field"><label>Decimal places</label><select id="s-decimals"><option value="0">0</option><option value="1">1</option><option value="2">2</option></select></div>
-        <div class="field"><label>Students can see their running total &amp; grade</label>
+        <div class="field"><label for="s-gb-view">Gradebook shows</label>
+          <select id="s-gb-view"><option value="marks">Marks (e.g. Assignments 7.5 / 10, Total 38 / 50)</option><option value="percent">Percentages for each category</option></select></div>
+        <div class="field"><label for="s-pass">Pass mark (% of the course total)</label><input type="number" id="s-pass" min="0" max="100"></div>
+        <div class="field"><label for="s-decimals">Decimal places</label><select id="s-decimals"><option value="0">0</option><option value="1">1</option><option value="2">2</option></select></div>
+        <div class="field"><label for="s-show-standing">Students can see their running total &amp; grade</label>
           <select id="s-show-standing"><option value="false">No — only individual marks</option><option value="true">Yes — show standing on their Marks page</option></select></div>
       </div>
-      <h3 style="margin-top:8px;">Drop Lowest</h3>
-      <p class="help">e.g. drop the lowest 1 quiz for each student (only when they have more than that many).</p>
-      <div class="weights-form" id="drop-lowest"></div>
 
       <h3 style="margin-top:8px;">Grading Scale</h3>
       <p class="help">Minimum percentage for each letter grade and its grade points (used for GPA on transcripts).</p>
-      <table class="data-table compact scale-table" style="max-width:480px;"><thead><tr><th>Min %</th><th>Grade</th><th>Grade Points</th><th></th></tr></thead><tbody id="scale-body"></tbody></table>
+      <div class="table-scroll"><table class="data-table compact scale-table" style="max-width:480px;"><thead><tr><th>Min %</th><th>Grade</th><th>Grade Points</th><th></th></tr></thead><tbody id="scale-body"></tbody></table></div>
       <button class="btn btn-outline" id="btn-add-grade" style="margin-top:8px;">+ Add grade</button>
     </div>
 
     <div class="panel settings-section" id="whatsapp">
       <h3>WhatsApp Messages</h3>
-      <p class="help">WhatsApp buttons open a ready-to-send message (free — nothing is sent automatically). Placeholders: {name} {roll} {course} {pct} {threshold} {total} {grade} {teacher}</p>
+      <p class="help">WhatsApp buttons open a ready-to-send message (free — nothing is sent automatically). Placeholders: {name} {roll} {course} {pct} {threshold} {marks} (e.g. 38 / 50) {total} (%) {grade} {teacher}</p>
       <div class="form-grid">
         <div class="field"><label>Country code</label><input type="text" id="s-cc"></div>
         <div class="field"></div>
@@ -138,6 +165,8 @@
 
     <div class="panel settings-section" id="maintenance" style="margin-top:22px;border-top:3px solid var(--brass);">
       <h3>Maintenance</h3>
+      <div id="members-box" style="margin-bottom:22px;padding-bottom:18px;border-bottom:1px solid var(--line);"><div class="empty-state"><span class="loading-dot"></span></div></div>
+      <div id="pw-box" style="margin-bottom:22px;padding-bottom:18px;border-bottom:1px solid var(--line);"></div>
       <div id="migration-box"><div class="empty-state"><span class="loading-dot"></span></div></div>
     </div>
   </main>
@@ -147,6 +176,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-check-compat.js"></script>
 <script src="js/firebase-keys.js"></script>
 <script src="js/firebase-config.js"></script>
 <script src="js/auth.js"></script>

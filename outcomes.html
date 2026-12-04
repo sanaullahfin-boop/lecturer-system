@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Outcomes & Attainment · Sanaullah's Classroom</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0D1B2E">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script src="js/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div class="app-shell">
+  <aside class="sidebar" data-role="admin" data-active="obe"></aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div><h1>Outcomes &amp; Attainment</h1><div class="today" id="page-sub">Course Learning Outcomes (CLOs), which assessment tests which CLO, and how well the class achieved each one</div></div>
+      <div class="user-chip">
+        <div><div id="admin-name">Loading…</div><span class="logout-link" id="logout-btn">Sign out</span></div>
+        <div class="avatar" id="admin-initial">·</div>
+      </div>
+    </div>
+
+    <div class="filter-row no-print">
+      <div class="field grow"><label for="ob-course">Course</label><select id="ob-course"></select></div>
+      <div class="field"><label class="check-row"><input type="checkbox" id="ob-course-all"> Show all terms</label></div>
+    </div>
+    <div class="tabs no-print">
+      <button class="tab-btn active" data-tab="clos">1. CLOs</button>
+      <button class="tab-btn" data-tab="map">2. Map assessments</button>
+      <button class="tab-btn" data-tab="report">3. Attainment report</button>
+    </div>
+
+    <div id="tab-clos">
+      <div class="panel">
+        <p class="help">Write each Course Learning Outcome once per course. <b>Level</b> is the Bloom's level (C = cognitive, P = psychomotor, A = affective) and <b>PLO</b> is the programme outcome it supports (e.g. PLO2) — both are optional.</p>
+        <div class="table-scroll"><table class="data-table compact">
+          <thead><tr><th style="width:90px">CLO</th><th>Statement</th><th style="width:90px">Level</th><th style="width:100px">PLO</th><th style="width:44px"></th></tr></thead>
+          <tbody id="clo-body"></tbody>
+        </table></div>
+        <div class="gap-row" style="margin-top:12px;"><button class="btn btn-outline" id="clo-add">+ Add CLO</button></div>
+        <div class="form-grid" style="margin-top:18px;max-width:560px;">
+          <div class="field"><label for="ob-threshold">A student attains a CLO at (%)</label><input type="number" id="ob-threshold" min="0" max="100" step="1"></div>
+          <div class="field"><label for="ob-target">The class achieves a CLO when (% of students)</label><input type="number" id="ob-target" min="0" max="100" step="1"></div>
+        </div>
+        <div class="gap-row" style="margin-top:14px;"><button class="btn btn-primary-sm" id="clo-save">Save CLOs</button></div>
+        <div class="form-msg" id="clo-msg"></div>
+      </div>
+    </div>
+
+    <div id="tab-map" class="hidden">
+      <div class="panel">
+        <p class="help">Tick the CLO(s) each assessment tests. An assessment ticked for two CLOs counts fully for both. Tip: if a big exam covers different CLOs in different questions, you can enter its parts as separate items (e.g. "Mid — Part A") for more precise results.</p>
+        <div class="table-scroll" id="map-wrap"></div>
+        <div class="gap-row" style="margin-top:14px;"><button class="btn btn-primary-sm" id="map-save">Save mapping</button></div>
+        <div class="form-msg" id="map-msg"></div>
+      </div>
+    </div>
+
+    <div id="tab-report" class="hidden">
+      <div class="gap-row no-print" style="justify-content:flex-end;margin-bottom:12px;">
+        <button class="btn btn-outline" id="ob-excel">Download Excel</button>
+        <button class="btn btn-primary-sm" id="ob-print">Print / Save PDF</button>
+      </div>
+      <div class="print-only" id="ob-print-head"></div>
+      <div id="ob-report"><div class="empty-state">Choose a course.</div></div>
+      <div class="brand-print" id="ob-print-sign"></div>
+    </div>
+  </main>
+</div>
+
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-check-compat.js"></script>
+<script src="js/firebase-keys.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/core.js"></script>
+<script src="js/grading.js"></script>
+<script src="js/outcomes.js"></script>
+<script src="js/mobile-nav.js"></script>
+</body>
+</html>

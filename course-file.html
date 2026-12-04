@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Course File · Sanaullah's Classroom</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0D1B2E">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script src="js/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<style>
+.cf-parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 6px 18px; }
+.course-file section { background: var(--paper); border: 1px solid var(--hairline); border-radius: 12px; padding: 20px 22px; margin-top: 16px; }
+.course-file h2 { font-family: var(--font-display); font-size: 19px; margin-bottom: 10px; }
+.course-file .cf-cover { text-align: center; padding: 36px 22px; }
+.course-file .cf-cover .cf-big { font-family: var(--font-display); font-size: 26px; font-weight: 700; margin: 18px 0 6px; }
+.course-file .cf-kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; text-align: left; max-width: 520px; margin: 18px auto 0; font-size: 14px; }
+.course-file .cf-kv b { color: var(--slate); font-weight: 600; }
+.course-file .cf-toc li { margin: 4px 0; }
+@media print {
+  .course-file section { border: none; padding: 0; margin: 0; break-before: page; }
+  .course-file section:first-child { break-before: auto; }
+}
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <aside class="sidebar" data-role="admin" data-active="coursefile"></aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div><h1>Course File</h1><div class="today" id="page-sub">One click: a complete, printable course file for your department or QEC</div></div>
+      <div class="user-chip">
+        <div><div id="admin-name">Loading…</div><span class="logout-link" id="logout-btn">Sign out</span></div>
+        <div class="avatar" id="admin-initial">·</div>
+      </div>
+    </div>
+
+    <div class="filter-row no-print">
+      <div class="field grow"><label for="cf-course">Course</label><select id="cf-course"></select></div>
+      <div class="field"><label class="check-row"><input type="checkbox" id="cf-course-all"> Show all terms</label></div>
+    </div>
+    <div class="panel no-print">
+      <h3>Include</h3>
+      <div class="cf-parts" id="cf-parts"></div>
+      <div class="gap-row" style="margin-top:14px;">
+        <button class="btn btn-primary-sm" id="cf-build">Build course file</button>
+        <button class="btn btn-outline hidden" id="cf-print">Print / Save PDF</button>
+        <span class="muted small" id="cf-hint">Tip: in the print window choose "Save as PDF" to keep a copy.</span>
+      </div>
+      <div class="form-msg" id="cf-msg"></div>
+    </div>
+    <div id="cf-output" class="course-file"></div>
+  </main>
+</div>
+
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-check-compat.js"></script>
+<script src="js/firebase-keys.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/core.js"></script>
+<script src="js/grading.js"></script>
+<script src="js/course-file.js"></script>
+<script src="js/mobile-nav.js"></script>
+</body>
+</html>

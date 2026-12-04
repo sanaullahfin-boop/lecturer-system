@@ -6,9 +6,13 @@
 <title>Course Content · Sanaullah's Classroom</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0D1B2E">
-<link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <script src="js/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -49,7 +53,7 @@
         <div class="form-msg" id="upload-msg"></div>
         <p class="help" style="margin-top:12px;">Uploaded files are kept inside the app (free) and open in a built-in reader on any phone. Space used: <b id="storage-used">…</b>. For files over 10 MB, use a Google Drive link (Share → Anyone with the link → Copy link).</p>
       </div>
-      <div class="toolbar"><select id="filter-course"><option value="">All courses</option></select></div>
+      <div class="toolbar"><select id="filter-course" aria-label="Filter by course"><option value="">All courses</option></select></div>
       <div class="table-panel">
         <table class="data-table">
           <thead><tr><th>File</th><th>Course</th><th>Category</th><th>Added</th><th></th></tr></thead>
@@ -86,6 +90,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-check-compat.js"></script>
 <script src="js/firebase-keys.js"></script>
 <script src="js/firebase-config.js"></script>
 <script src="js/auth.js"></script>

@@ -2,20 +2,24 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Sign In · Sanaullah's Classroom</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0D1B2E">
-<link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <script src="js/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
 <div class="login-shell">
   <div class="login-card">
-    <div class="seal">SC</div>
+    <img class="seal seal-logo" src="icons/icon-192.png" alt="Sanaullah's Classroom">
     <h1 class="login-title">Welcome back</h1>
     <p class="login-sub">A personal classroom manager by Dr. Sanaullah</p>
 
@@ -35,12 +39,13 @@
         <input type="password" id="admin-password" autocomplete="current-password" required>
       </div>
       <button type="submit" class="btn-primary" id="admin-submit">Sign In</button>
+      <p class="forgot"><a href="#" id="admin-forgot">Forgot password?</a></p>
     </form>
 
     <!-- Student form -->
     <form id="form-student" style="display:none;">
       <div class="field">
-        <label for="student-roll">Roll Number</label>
+        <label for="student-roll">Roll Number <span style="font-weight:400;text-transform:none;">(or your email, if you linked one)</span></label>
         <input type="text" id="student-roll" placeholder="e.g. BSF-21-014" autocomplete="username" required>
       </div>
       <div class="field">
@@ -48,15 +53,18 @@
         <input type="password" id="student-password" autocomplete="current-password" required>
       </div>
       <button type="submit" class="btn-primary" id="student-submit">Sign In</button>
+      <p class="forgot"><a href="#" id="student-forgot">Forgot password?</a></p>
     </form>
 
     <div class="form-msg" id="msg"></div>
+    <p class="recaptcha-note">Protected by reCAPTCHA — Google <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Privacy</a> and <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Terms</a> apply.</p>
   </div>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-check-compat.js"></script>
 <script src="js/firebase-keys.js"></script>
 <script src="js/firebase-config.js"></script>
 <script src="js/auth.js"></script>
@@ -112,6 +120,38 @@
     }
   });
 
+  // Forgot password (v4.3): the admin gets a free reset email from Firebase.
+  document.getElementById('admin-forgot').addEventListener('click', async (e) => {
+    e.preventDefault();
+    const email = document.getElementById('admin-email').value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { showMsg('Type your administrator email above first, then click "Forgot password?" again.', 'error'); document.getElementById('admin-email').focus(); return; }
+    try {
+      await auth.sendPasswordResetEmail(email);
+      showMsg(`If ${email} is an administrator login, a password-reset email is on its way. Check your inbox and Spam folder, open the link, choose a new password, then sign in here.`, 'info');
+    } catch (err) {
+      showMsg(err.code === 'auth/invalid-email' ? 'That email address does not look right.' : err.code === 'auth/network-request-failed' ? 'No internet connection. Try again when you are online.' : 'Could not send the email: ' + err.message, 'error');
+    }
+  });
+  // Students (v4.4): with a linked email they reset it themselves; otherwise the lecturer gives a temporary password.
+  document.getElementById('student-forgot').addEventListener('click', async (e) => {
+    e.preventDefault();
+    const typed = document.getElementById('student-roll').value.trim();
+    if (typed.includes('@')) {
+      try {
+        await auth.sendPasswordResetEmail(typed);
+        showMsg(`If ${typed} is linked to a student account, a password-reset email is on its way. Check your inbox and Spam folder.`, 'info');
+      } catch (err) { showMsg(err.code === 'auth/invalid-email' ? 'That email address does not look right.' : 'Could not send the email: ' + err.message, 'error'); }
+      return;
+    }
+    if (typed) {
+      try {
+        const l = await db.collection('studentLogins').doc(typed).get();
+        if (l.exists && l.data().emailLinked) { showMsg('You linked an email to your account: type that email address in the box above, then click "Forgot password?" again to get a reset link.', 'info'); return; }
+      } catch (err) { }
+    }
+    showMsg('Ask your lecturer for a temporary password (they can reset it in a few seconds). Tip: after signing in, link your email in My Account so next time you can reset it yourself.', 'info');
+  });
+
   formStudent.addEventListener('submit', async (e) => {
     e.preventDefault();
     window.__signingIn = true;
@@ -146,6 +186,7 @@
     if (code === 'auth/user-not-found' || code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
       return 'Incorrect credentials. Please check and try again.';
     }
+    if (code === 'app/email-linked') return err.message;
     if (code === 'auth/too-many-requests') {
       return 'Too many attempts. Please wait a few minutes and try again.';
     }

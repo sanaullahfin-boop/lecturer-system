@@ -6,9 +6,13 @@
 <title>Help & Guide · Sanaullah's Classroom</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0D1B2E">
-<link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <script src="js/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -27,7 +31,7 @@
 
     <div class="gap-row no-print" style="margin-bottom:14px;"><input type="text" class="search-input" id="guide-search" placeholder="Search the guide (e.g. permissions, backup, quiz)…"><button class="btn btn-outline" onclick="window.print()">Print / Save PDF</button></div>
     <div class="guide-layout">
-      <article class="guide" id="guide"><p>Version 3 · October 2026. This guide covers installing, updating, daily use, every setting, and fixing problems. The same guide is inside the app under <strong>Help &amp; Guide</strong>.</p>
+      <article class="guide" id="guide"><p>Version 5.0 · November 2026. This guide covers installing, updating, daily use, every setting, and fixing problems. The same guide is inside the app under <strong>Help &amp; Guide</strong>.</p>
 <h2>1. What the app is and where it lives</h2>
 <p>Sanaullah&#39;s Classroom is a free web app for one lecturer and their students. It runs entirely on free services: no server, no monthly fee, no credit card.</p>
 <p>There are two portals behind one sign-in page:</p>
@@ -72,7 +76,7 @@
 <tr>
 <td>Files and ebooks</td>
 <td>Lecture notes, slides, PDFs, student submissions</td>
-<td>Google Drive (the app stores only the share links)</td>
+<td>Uploaded PDFs are stored inside the Firestore database (free, up to 10 MB each); others are Google Drive links</td>
 <td>You and your students</td>
 </tr>
 <tr>
@@ -88,7 +92,7 @@
 <p>Follow this only for a brand-new copy, for example when handing the app to another lecturer. It takes about 30 minutes and needs a free Google account and a free GitHub account. Your existing app is already installed; to update it, go to section 3.</p>
 <h3>A. Create the Firebase project (database and logins)</h3>
 <ol>
-<li>Open <a href="https://console.firebase.google.com" target="_blank" rel="noopener">console.firebase.google.com</a> and sign in with a Google account.</li>
+<li>Open <a href="https://console.firebase.google.com" target="_blank" rel="noopener">console.firebase.google.com</a> and sign in with a Google account. Google now requires <strong>2-Step Verification</strong> for Firebase: if you see <em>&quot;Enable Multi-factor Authentication (MFA)&quot;</em>, click <strong>Turn on 2SV</strong>, add your mobile number (+92…), type the SMS code and click <strong>Turn on</strong>. It is free and does not affect the app or your students.</li>
 <li>Click <strong>Add project</strong> and give it a name (e.g. <code>lecturer-system</code>). Turn Google Analytics off and click <strong>Create project</strong>. No card is asked for; stay on the free <strong>Spark</strong> plan.</li>
 <li>Click the gear icon → <strong>Project settings</strong> → <strong>General</strong>. Scroll to <strong>Your apps</strong> and click the <strong>Web</strong> icon <code>&lt;/&gt;</code>. Type any nickname, leave Hosting unticked, and click <strong>Register app</strong>.</li>
 <li>Firebase shows a block called <code>firebaseConfig</code>. Keep this page open; you need five of its values in step C.</li>
@@ -126,15 +130,29 @@
 <li>Give each student the website address, their roll number and their password.</li>
 </ol>
 <h2>3. Updating to a new version without losing data</h2>
-<p>Updating replaces only the code on GitHub. Your data lives in Firebase and is never touched by uploading files, so students, attendance and marks stay exactly as they are.</p>
+<p>Updating replaces only the code on GitHub. Your data lives in Firebase and is never touched by uploading files, so students, attendance and marks stay exactly as they are. Use a computer (Chrome or Edge), at a time when students are not using the app. It takes about 30 minutes.</p>
+<p><strong>Step 1 — Back up.</strong> In the app open <strong>Backup</strong>, click <strong>Download Backup (.json)</strong> and <strong>Download Backup (Excel)</strong>, and save both to a Google Drive folder such as &quot;Classroom backups&quot;. This is your safety net.</p>
+<p><strong>Step 2 — Prepare the new files.</strong> Download the new zip, right-click it → <strong>Extract All</strong> → <strong>Extract</strong>. Inside you should see <code>index.html</code>, the other <code>.html</code> files and the folders <code>css</code>, <code>docs</code>, <code>icons</code>, <code>js</code>. New versions already contain your <code>js/firebase-keys.js</code>; if a zip ever has an empty key file, copy your old one over it.</p>
+<p><strong>Step 3 — Sign in to GitHub.</strong> Open <a href="https://github.com" target="_blank" rel="noopener">github.com</a>. If the top right shows <strong>Sign in / Sign up</strong>, you are <em>not</em> signed in and GitHub will not accept uploads: click <strong>Sign in</strong> (account <code>sanaullahfin-boop</code>; use <em>Forgot password?</em> if needed). When signed in, your round profile picture appears at the top right.</p>
+<p><strong>Step 4 — Upload.</strong></p>
 <ol>
-<li><strong>Back up first.</strong> In the app open <strong>Backup</strong>, click <strong>Download Backup (.json)</strong> and <strong>Download Backup (Excel)</strong>, and save both to Google Drive. This is your safety net if anything goes wrong.</li>
-<li><strong>Keep your key file.</strong> New versions come with your <code>js/firebase-keys.js</code> already inside. If a new zip ever has an empty key file, copy your old one over it before uploading.</li>
-<li><strong>Upload the new files.</strong> On github.com open your repository → <strong>Add file → Upload files</strong>. Drag in everything from the new folder and click <strong>Commit changes</strong>. Files with the same name are replaced; old extra files can stay.</li>
-<li><strong>Publish the rules.</strong> Firebase Console → Firestore Database → <strong>Rules</strong> → paste the new <code>docs/firestore.rules</code> → <strong>Publish</strong>. Do this every update, even if you think the rules did not change. Skipping it is the most common cause of &quot;Missing or insufficient permissions&quot;.</li>
-<li><strong>Wait two minutes.</strong> Open the website and press <strong>Ctrl+F5</strong>; on a phone, close and reopen the app. This makes the browser fetch the new version.</li>
-<li><strong>Follow the version&#39;s notes.</strong> If the dashboard shows a banner such as &quot;One-time upgrade needed&quot;, click it and follow the steps. These upgrades only add or convert data. Nothing is deleted until you press a separate, clearly-labelled delete button.</li>
+<li>Go to <strong>github.com/sanaullahfin-boop/lecturer-system</strong> (the repository&#39;s main page — not an address ending in <code>/tree/…</code>, which is an old snapshot).</li>
+<li>Click <strong>Add file</strong> (beside the green <strong>Code</strong> button) → <strong>Upload files</strong>.</li>
+<li>In File Explorer open the extracted folder, click inside it, press <strong>Ctrl+A</strong> and drag everything into the grey box. Wait until all files are listed (version 4 has <strong>88 files</strong> in 5 folders).</li>
+<li>Type a message such as <code>Update to version 4</code> and click <strong>Commit changes</strong>. Files with the same name are replaced; old extra files can stay. Don&#39;t delete anything.</li>
+<li>If dragging doesn&#39;t work, upload one folder at a time: open that folder on GitHub (e.g. <code>js</code>), then <strong>Add file → Upload files → choose your files</strong>, select everything inside the matching folder on your computer, and commit. Repeat for each folder; drag the new <code>js/vendor</code> folder in whole.</li>
 </ol>
+<p><strong>Step 5 — Wait for the green tick.</strong> Open the repository&#39;s <strong>Actions</strong> tab. When the newest <em>pages build and deployment</em> run shows a green ✓ (1–3 minutes), the website is updated.</p>
+<p><strong>Step 6 — Publish the security rules.</strong> Do this at every update, even if you think the rules didn&#39;t change — skipping it is the most common cause of <em>&quot;Missing or insufficient permissions&quot;</em>.</p>
+<ol>
+<li>Open <a href="https://console.firebase.google.com" target="_blank" rel="noopener">console.firebase.google.com</a>. If it shows &quot;Get started by setting up a Firebase project&quot; and no projects, you are in the wrong Google account — <strong>don&#39;t create a project</strong>; click your profile picture (top right) and switch to the account that owns <code>lecturer-system-2d6d9</code>. If it asks for 2-Step Verification, turn it on (section 2, step A1).</li>
+<li>Open the project <strong>Lecturer-System</strong> → left menu <strong>Firestore</strong> → <strong>Rules</strong> tab.</li>
+<li>On your computer open <code>docs/firestore.rules</code> with <strong>Notepad</strong> → <strong>Ctrl+A</strong> → <strong>Ctrl+C</strong>.</li>
+<li>In Firebase click inside the rules box → <strong>Ctrl+A</strong> → <strong>Ctrl+V</strong>. The first lines should name the new version.</li>
+<li>Click <strong>Publish</strong>. The list on the left shows the new rules at the top with a ★; older versions stay in the list, so you can re-publish an old one if ever needed.</li>
+</ol>
+<p><strong>Step 7 — Open the new version.</strong> Open the website and press <strong>Ctrl+F5</strong>; on phones, close and reopen the app (the APK needs no rebuilding). Sign in as admin.</p>
+<p><strong>Step 8 — Follow any banner.</strong> If the dashboard shows <strong>&quot;One-time upgrade needed&quot;</strong> (when coming from version 1), click <strong>Upgrade now → Upgrade Attendance Now</strong> and wait for the &quot;converted&quot; message. This adds a new copy of attendance; the old records stay. Check <em>Attendance → Report &amp; Warnings → Run Report</em>, then take a new backup. Only weeks later, once you&#39;re sure, use <strong>Delete Old-Format Records</strong>.</p>
 <h3>Version history</h3>
 <table>
 <thead>
@@ -146,6 +164,42 @@
 </tr>
 </thead>
 <tbody><tr>
+<td>5.1</td>
+<td>Dec 2026</td>
+<td>Grading categories with marks (any total, e.g. 50 internal); your own categories (Mid-term, Sessional…); &quot;Counts in&quot; on every assessment; &quot;not marked yet = 0&quot;; marks set by hand; bonus/negative in marks; gradebook, result sheet and student view in marks; fixes (&quot;Active&quot; status, strong temporary passwords, roll numbers, small-letter sign-in)</td>
+<td>No rules change; check Settings → Gradebook Rules</td>
+</tr>
+<tr>
+<td>5.0</td>
+<td>Nov 2026</td>
+<td>Features &amp; Control switches; OBE (CLOs, attainment, Course File); anonymous Course Feedback; Question Bank; rubrics; Timetable + next class; Classroom Tools; Merit List + certificates; logo on printouts; grouped menu + quick find; semester checklist; weekly automatic backup</td>
+<td>Publish new rules (no data changes)</td>
+</tr>
+<tr>
+<td>4.4</td>
+<td>Nov 2026</td>
+<td>Private student passwords, temporary passwords + login slips, recovery email</td>
+<td>Publish new rules, then Settings → Maintenance → Remove stored passwords</td>
+</tr>
+<tr>
+<td>4.3</td>
+<td>Nov 2026</td>
+<td>Members only (strangers blocked), Forgot password for admin, password-free student export, newer Excel library, optional App Check</td>
+<td>Publish new rules, then Settings → Maintenance → Activate members list</td>
+</tr>
+<tr>
+<td>4.2</td>
+<td>Nov 2026</td>
+<td>Version number in the menu, What&#39;s new note, App Errors log, automatic checks on GitHub</td>
+<td>Publish new rules (no data changes)</td>
+</tr>
+<tr>
+<td>4.1</td>
+<td>Nov 2026</td>
+<td>New app icon and logo</td>
+<td>Upload files only</td>
+</tr>
+<tr>
 <td>4</td>
 <td>Nov 2026</td>
 <td>PDF upload + in-app reader, course plan from Excel/PDF/Word, QR check-in, leave requests, calendar export, Change History</td>
@@ -197,11 +251,16 @@
 </ol>
 <p>Keep <code>signing.keystore</code> and <code>signing-key-info.txt</code> somewhere private, such as your own Google Drive. Never upload them to the public GitHub repository.</p>
 <h2>5. Daily use: every admin page</h2>
-<p>The left menu groups pages by job. Every page shows today&#39;s date, and the bottom of the menu shows <strong>Online/Offline</strong> and the light/dark switch.</p>
+<p>The left menu groups pages by job (Overview, Teaching, People, Assessment, Quality (OBE), Communication, Reports &amp; System). Click a group&#39;s name to fold it away; the app remembers. Every page shows today&#39;s date, and the bottom of the menu shows <strong>Online/Offline</strong> and the light/dark switch.</p>
+<p><strong>Quick find:</strong> press <strong>/</strong> (or Ctrl+K) anywhere, or click <em>Find anything…</em> at the top of the menu. Type part of a page name, a student&#39;s name or roll number, or a course code, then press Enter. <strong>Esc</strong> closes any pop-up window.</p>
+<p>Parts you don&#39;t use can be switched off in <strong>Settings → Features &amp; Control</strong> (see section 6) — they then disappear from the menu and pages.</p>
 <h3>Dashboard</h3>
 <p>Your one-screen summary for the active term.</p>
 <ul>
-<li><strong>Banners</strong> at the top tell you what needs attention: attendance not yet marked today, backup older than 14 days, the active term.</li>
+<li><strong>Banners</strong> at the top tell you what needs attention: attendance not yet marked today, backup older than 14 days, the active term, pending leave requests, members-only security not yet switched on.</li>
+<li><strong>Semester checklist:</strong> the setup steps for the term (details, courses, students, plans, logo, members-only, private passwords, backup…) with a tick for each one done. Click a step to go there; <strong>Hide for this term</strong> folds it away until you change the active term.</li>
+<li><strong>Next class / Class now</strong> (from your Timetable) with a button to open attendance for it.</li>
+<li><strong>Free Plan &amp; Safety:</strong> how close you are to the free limits, and when the last backup was made.</li>
 <li><strong>Stat cards:</strong> active students, courses this term, present/absent today, attendance warnings, average course covered.</li>
 <li><strong>Course Progress:</strong> a ring per course showing how much of the course plan is taught. The thin line on the bar shows where the plan expects you to be today. Click a card to open that plan.</li>
 <li><strong>Today:</strong> classes planned for today, with a <strong>Mark attendance</strong> button for each.</li>
@@ -306,6 +365,7 @@
 <li><strong>Assignments:</strong> description, instructions, an attachment link, and <strong>Students submit their work online</strong>. With that ticked, students paste a Google Drive link before the due date. The Marks grid shows each submission with an <strong>On time</strong> or <strong>Late</strong> label.</li>
 <li><strong>Presentations:</strong> each student gets a topic and a status (from your list in Settings).</li>
 <li><strong>Tasks:</strong> marks are optional.</li>
+<li><strong>Rubric (any of the four):</strong> in the item&#39;s form, type one criterion per line, e.g. <code>Content | 10</code>, <code>Presentation | 5</code>, <code>References | 5</code>. The criteria must add up to the total marks. The Marks window then shows a box per criterion and adds up the total for you; a criterion above its maximum is shown in red and is not saved. Students see the breakdown (e.g. <em>Content 8/10 · Presentation 4/5</em>) on their Marks page.</li>
 <li><strong>Internal Exams</strong> (on the Exams &amp; Gradebook page): the exam name comes from your list in Settings.</li>
 </ul>
 <h3>Online Quizzes</h3>
@@ -313,9 +373,11 @@
 <h3>Exams &amp; Gradebook</h3>
 <ol>
 <li>Choose a course and click <strong>Run Gradebook</strong>. Optionally limit it to a date range, e.g. only up to the midterm.</li>
-<li>Check the <strong>weightage</strong>. It must total 100; set any component to 0 to not charge it. <strong>Save for this Course</strong> keeps a course-specific weightage; <strong>Reset to Default</strong> goes back to Settings.</li>
-<li>The table shows each component %, <em>earned / possible</em> marks so far, total %, grade and grade points. <strong>Bonus</strong> and <strong>Neg.</strong> are extra percentage points you type directly into the table.</li>
-<li>A summary card shows class average, highest, lowest and passing count, plus a grade distribution chart.</li>
+<li>Check the <strong>marks for this course</strong> (one box per counted category, e.g. Attendance 10, Assignments 10, Presentations 5, Mid-term 25 = <strong>50</strong>). They do not have to add up to 100; 0 means not charged. <strong>Save for this Course</strong> keeps different marks for this course only; <strong>Use the default marks</strong> goes back to Settings.</li>
+<li>The table shows each category&#39;s <strong>marks</strong> (e.g. Assignments 7.5 / 10), the <strong>Total</strong> (e.g. 38.5 / 50), the <strong>%</strong> of that total, and the grade. Tick <em>Show categories as %</em> to see percentages instead.</li>
+<li><strong>Bonus</strong> and <strong>Neg.</strong> are marks on the course total — type them in the table.</li>
+<li><strong>✎ Set marks by hand:</strong> click ✎ on a student&#39;s row to type their marks for any category yourself (for example attendance marks decided by the department). Your marks replace the calculation for that student and are shown with ✎. Leave a box empty, or press <strong>Clear all</strong>, to go back to the calculated marks.</li>
+<li>A summary card shows class average, highest, lowest and passing count in marks, which categories make up the total, and what is <em>not counted</em> (e.g. External exam 50), plus a grade distribution chart.</li>
 <li>Use <strong>Export Excel</strong>, <strong>Print</strong>, or the green <strong>Send</strong> button to WhatsApp a student their result.</li>
 </ol>
 <h3>Announcements</h3>
@@ -335,6 +397,46 @@
 <li>Paste it with a name and category, and click <strong>Add Link</strong>.</li>
 </ol>
 <p>Google Drive files open inside the app too. Students see only files for their courses. The <strong>Ebook Library</strong> tab is shared with all students and also accepts a PDF file or a link. <strong>Remove</strong> deletes an uploaded file from the app (keep your own copy); for a link, the file in your Drive stays safe.</p>
+<h3>Timetable</h3>
+<p>Add each weekly class once: <strong>+ Add class</strong> → course, tick the day(s) (e.g. Mon, Wed, Fri), start and end time, room. If two classes overlap, the app warns you. Click a class to change or remove it, and <strong>Print</strong> for a one-page weekly timetable. Your dashboard and your students&#39; dashboards then show the <strong>next class</strong> (or <em>Class now</em>) automatically.</p>
+<h3>Classroom Tools</h3>
+<p>Nothing here changes your records.</p>
+<ul>
+<li><strong>Random picker:</strong> choose the course → <strong>Pick a student</strong>. With <em>Everyone gets a turn</em> ticked, nobody is picked twice until the whole class has had a turn. Students marked absent today are left out (untick to include them).</li>
+<li><strong>Group maker:</strong> <em>Groups of…</em> (e.g. 4) or <em>This many groups…</em> (e.g. 6). <strong>Random</strong>, or <strong>Mixed ability</strong>, which spreads the strongest students across groups using their current gradebook totals. Group sizes never differ by more than one. Copy, WhatsApp, Excel or Print the groups.</li>
+<li><strong>Timer:</strong> pick 1–20 minutes or type any time, <strong>Start / Pause / Reset</strong>, <strong>Full screen</strong> for the projector. It turns orange near the end and beeps at 00:00.</li>
+</ul>
+<h3>Question Bank</h3>
+<p>Save questions once and reuse them.</p>
+<ul>
+<li><strong>+ New question:</strong> course, topic, difficulty (easy / medium / hard), optional CLO, type (MCQ, multiple answers, true/false, short answer, or long/essay for printed papers), the question, options and the correct answer, marks. After saving, the form stays open for the next question.</li>
+<li><strong>Import Excel:</strong> choose the course in the filter first, then import. <strong>Excel template</strong> shows the columns (Type, Question, Option A–F, Correct, Marks, Topic, Difficulty). Nothing is imported if any row has a problem; the message lists the rows to fix.</li>
+<li>Filter by course, topic, difficulty, type or words. Tick questions (or <strong>Pick at random…</strong>: e.g. 5 easy, 3 medium, 2 hard).</li>
+<li><strong>Make online quiz</strong> creates a draft online quiz with those questions and opens it in Online Quizzes — check it and press <em>Open</em>. Long/essay questions are left out because they cannot be marked automatically.</li>
+<li><strong>Printable paper</strong> makes a branded paper with Name / Roll No. / Date lines, marks against each question, answer lines, and (optionally) an answer key on a separate last page. <strong>Print / Save PDF</strong>.</li>
+<li>Students can never see the question bank (the security rules block it), because it contains the answers.</li>
+</ul>
+<h3>Outcomes &amp; Attainment (OBE)</h3>
+<ol>
+<li><strong>CLOs tab:</strong> for each course, write its Course Learning Outcomes (CLO1, CLO2…), with an optional Bloom&#39;s level (C1–C6, P1–P7, A1–A5) and the PLO each supports. Set when a student <em>attains</em> a CLO (default 50%) and when the class <em>achieves</em> it (default 60% of students). <strong>Save CLOs.</strong></li>
+<li><strong>Map assessments tab:</strong> tick which CLO(s) each quiz, assignment, presentation or exam tests. <strong>Save mapping.</strong></li>
+<li><strong>Attainment report tab:</strong> per CLO — number of assessments, students assessed, class average, how many students attained it, and <em>Achieved / Not achieved</em>; a chart against your target; a PLO table; and a student-by-CLO table (green = attained, red = not yet). <strong>Download Excel</strong> or <strong>Print / Save PDF</strong> (with your logo).</li>
+</ol>
+<h3>Course File</h3>
+<p>Choose the course, tick what to include (cover page and contents, course information and outline, CLOs, plan and coverage, assessment record with average/highest/lowest, attendance summary, result sheet with grade distribution, CLO attainment, course feedback summary, and optionally the full award list), then <strong>Build course file</strong> → <strong>Print / Save PDF</strong>. Each part starts on a new page and the last page has the signature lines. Nothing is changed by building it.</p>
+<h3>Course Feedback</h3>
+<ol>
+<li><strong>+ New Survey:</strong> choose the course and a title. The 12 standard questions are filled in (10 ratings from <em>Strongly disagree</em> to <em>Strongly agree</em>, and 2 written questions); add, remove or change them as you like. It is saved as a <em>Draft</em>.</li>
+<li><strong>Open</strong> it: students see an invitation on their dashboard and answer on <strong>Course Feedback</strong>. Each student can answer once. <strong>Close</strong> it when done.</li>
+<li><strong>Results</strong> appear once at least 3 students have answered: response rate, the average of each question (out of 5) with a coloured bar, the overall average, and written comments in random order. <strong>Download Excel</strong> or <strong>Print</strong>.</li>
+</ol>
+<p>Answers are saved <strong>without</strong> any name, roll number or login — the app only records separately <em>that</em> a student has answered, so it can stop a second answer and show you the response rate. Questions cannot be changed once answers have arrived (so results stay comparable). <strong>Delete</strong> removes the survey and its answers.</p>
+<h3>Merit List &amp; Certificates</h3>
+<ul>
+<li><strong>Rank by one course</strong> (weighted total %) or <strong>by the whole term</strong> (GPA, weighted by credit hours). Show the top 3, 5, 10 or everyone, and optionally leave out students below the attendance requirement. Equal scores share a position (1st, 1st, 3rd).</li>
+<li><strong>Download Excel</strong> or <strong>Print list</strong>.</li>
+<li><strong>Certificates:</strong> tick students (the top 3 are ticked for you), choose <em>Merit</em> (shows the position), <em>Distinction</em>, <em>Achievement</em> or <em>Excellent Attendance</em>, add an optional line and the date, then <strong>Print certificates</strong> — one landscape A4 page each, with your logo, institution and signature lines.</li>
+</ul>
 <h3>Reports</h3>
 <ol>
 <li>Pick a report card.</li>
@@ -395,6 +497,10 @@
 <p>Backups contain student passwords; keep them private.</p>
 <h3>Change History</h3>
 <p>Every change you make is recorded: attendance marked or changed (with each student&#39;s <em>before → after</em>), marks and bonus changes, settings saved, students added or deleted, course plans imported, files added or removed, leave decisions, quiz results published, restores and resets. Search by roll number or course, filter by type, and <strong>Export Excel</strong>. Entries cannot be edited. Use <strong>Delete entries older than 1 year</strong> to save space; each entry is tiny.</p>
+<p><strong>App Errors tab.</strong> When something goes wrong in the app on any computer or phone — yours or a student&#39;s — a short note is saved automatically: when, which page, the error message, the app version and the type of device (for example <em>Student · Android · Chrome</em>). No names, roll numbers or marks are recorded, and at most 5 notes are saved per page visit. The dashboard shows a banner when errors were recorded in the last 7 days. If the same error keeps appearing, send a screenshot of it so it can be fixed; <strong>Clear all error notes</strong> empties the list.</p>
+<p><strong>Student passwords in Excel.</strong> <strong>Export Excel</strong> on the Students page asks whether to include passwords. Choose <em>Cancel</em> (no passwords) unless you need to hand them out; an export with passwords is recorded in Change History.</p>
+<p><strong>Which version am I using?</strong> The version number is shown at the bottom of the left menu (e.g. <em>Version 4.2</em>). After each update, a short <em>What&#39;s new</em> note appears once on each device.</p>
+<p><strong>Automatic checks.</strong> The app package includes automatic checks (<code>tests</code> folder) that GitHub runs every time you upload files: open your repository → <strong>Actions</strong> → <strong>App checks</strong>. A green ✓ means all calculations, security rules and pages passed; a red ✗ means something needs fixing — open it and send a screenshot.</p>
 <h2>6. Settings, option by option</h2>
 <p>Every rule the app uses lives here. Click <strong>Save Settings</strong> at the bottom after changing anything. Changes apply everywhere immediately: attendance %, gradebook, reports, warnings and student pages.</p>
 <h3>General</h3>
@@ -413,7 +519,17 @@
 <td>Active term</td>
 <td>Dashboards and course pickers show only that term&#39;s courses (courses with no term always show). Leave blank to show everything.</td>
 </tr>
+<tr>
+<td>Your designation, second signature</td>
+<td>Printed under the signature lines (e.g. <em>Assistant Professor</em> and <em>Head of Department</em>)</td>
+</tr>
+<tr>
+<td>University logo</td>
+<td>Upload a PNG or JPG; it is shrunk automatically (to under 250 KB) and printed at the top of reports, result cards, plans, the gradebook, course files, papers and certificates</td>
+</tr>
 </tbody></table>
+<h3>Features &amp; Control</h3>
+<p>One switch per part of the app. Switching a part <strong>off</strong> hides its menu entries, buttons and panels for you and your students, the page says <em>switched off</em> with a link back here, and — for check-in, leave requests, assignment submission, online quizzes and course feedback — the security rules also refuse students&#39; attempts, so a switch really is a switch. <strong>Student portal</strong> off closes the whole student side (e.g. while you prepare results); you still have full access. Nothing is deleted when you switch something off: switch it on again and everything is back. <strong>Switch everything on</strong> turns all parts back on. Every change is recorded in Change History. Click <strong>Save Settings</strong> after changing switches.</p>
 <h3>Attendance Options (your own buttons)</h3>
 <p>Each row is one button on the Attendance page.</p>
 <table>
@@ -475,16 +591,20 @@
 </tr>
 </thead>
 <tbody><tr>
-<td>Default weightage</td>
-<td>Used by courses without their own. <em>Apply to ALL courses</em> makes every course use it.</td>
+<td>Categories and marks</td>
+<td>One row per category: <strong>Count</strong> (in the total or not), name, <strong>marks</strong>, and <em>drop lowest</em>. Marks are not percentages and do not need to add up to 100 — e.g. 10 + 10 + 5 + 25 = a total out of 50. <strong>+ Add category</strong> for Mid-term, Sessional, Class participation, Lab, Project… Untick <strong>Count</strong> to keep a category listed but out of the total (e.g. <em>External exam — 50</em>). Built-in categories can be switched off or set to 0; your own can be deleted. <em>Use these marks for ALL courses</em> removes course-specific marks.</td>
 </tr>
 <tr>
-<td>Components with no marks yet</td>
-<td><em>Leave out &amp; rescale</em> (fair during the semester) or <em>Count as zero</em> (strict, for final results)</td>
+<td>Category with nothing marked yet</td>
+<td><em>Count as 0 marks</em> (total = marks so far out of the full total, e.g. 18 / 50) or <em>Leave it out until something is marked</em> (total = % of what is marked so far)</td>
 </tr>
 <tr>
-<td>Blank mark for a student</td>
-<td><em>Ignore</em> (not graded yet) or <em>Zero once the due date has passed</em></td>
+<td>A student&#39;s blank mark on an assessment</td>
+<td><em>Leave out</em> (not graded yet), <em>0 marks once the due date has passed</em>, or <em>Always 0 marks</em></td>
+</tr>
+<tr>
+<td>Gradebook shows</td>
+<td><em>Marks</em> (Assignments 7.5 / 10 · Total 38 / 50) or <em>Percentages</em></td>
 </tr>
 <tr>
 <td>Combine several items by</td>
@@ -497,10 +617,6 @@
 <tr>
 <td>Students can see their running total</td>
 <td>Shows a live total and grade on the student&#39;s Marks page</td>
-</tr>
-<tr>
-<td>Drop Lowest</td>
-<td>e.g. drop each student&#39;s lowest 1 quiz (only when they have more than one)</td>
 </tr>
 <tr>
 <td>Grading Scale</td>
@@ -528,7 +644,17 @@
 <h3>Course Plan Defaults</h3>
 <p>Usual weeks, mid-term week, final week and class days, pre-filled when you create a plan.</p>
 <h3>Maintenance</h3>
-<p>One-time upgrades appear here (e.g. the version 2 attendance upgrade). They never delete anything except through a separate, clearly-labelled button.</p>
+<p><strong>Members only (security).</strong> Anyone on the internet can create a login in a Firebase project, because the web key inside every Firebase website is public (that is normal and not a mistake). The <strong>members list</strong> makes sure only you and your students can see courses, plans, files, announcements and settings:</p>
+<ol>
+<li>Click <strong>Activate members list</strong> once (after publishing the v4.3 rules). Every student login is added automatically and the switch turns on.</li>
+<li>From then on, students you add are added to the list automatically; students you delete are removed, so their old login can no longer see anything.</li>
+<li>Once a day, the dashboard quietly re-checks the list and repairs anything missing. <strong>Re-check members list</strong> does the same at once.</li>
+<li><strong>Switch off (emergency)</strong> turns the protection off again. Use it only if students suddenly cannot see their courses, then re-check the list and switch it back on.</li>
+</ol>
+<p>Before activation, the app behaves exactly as before, so the upgrade has no downtime.</p>
+<p><strong>Stored passwords (v4.4).</strong> Older versions kept a readable copy of each student&#39;s password. <strong>Download a private copy</strong> first if you want one, then <strong>Remove stored passwords</strong> so they are no longer in the database or backups. Students keep signing in with the same passwords.</p>
+<p><strong>Other one-time upgrades</strong> appear here too (e.g. the version 2 attendance upgrade). They never delete anything except through a separate, clearly-labelled button.</p>
+<p><strong>Optional: Firebase App Check.</strong> It proves that requests come from your own website or Android app, so nobody can use up your free daily limits with scripts. It needs a free reCAPTCHA key and has a free allowance of 10,000 checks a month, so it is <strong>off by default</strong> — switch it on only if Firebase&#39;s <em>Usage</em> page ever shows strange spikes. The steps are in the v4.3 upgrade sheet.</p>
 <h2>7. Online quizzes</h2>
 <p>Students take a timed quiz on their phones. The app marks it, puts the marks in the gradebook, and can show each student their answers.</p>
 <h3>Build a quiz</h3>
@@ -602,8 +728,8 @@
 </ul>
 <h2>8. Student portal guide (share this with students)</h2>
 <ol>
-<li><strong>Sign in.</strong> Open the class website or app → <strong>Student</strong> tab → your roll number (e.g. <code>BSF-23-014</code>) and the password your lecturer gave you.</li>
-<li><strong>Change your password:</strong> <strong>My Account → Change My Password</strong>. You need your current password.</li>
+<li><strong>Sign in.</strong> Open the class website or app → <strong>Student</strong> tab → your roll number (e.g. <code>BSF-23-014</code>) and the temporary password your lecturer gave you. The first time, the app asks you to choose your own password — only you know it.</li>
+<li><strong>My Account:</strong> change your password (you need the current one), and add a <strong>Recovery email</strong>: confirm it from the email you receive, and from then on you can reset a forgotten password yourself (sign-in page → type your email → <em>Forgot password?</em>). After linking you can also sign in with that email instead of your roll number.</li>
 <li><strong>Dashboard:</strong><ul>
 <li>green banners for quizzes open now;</li>
 <li><strong>Class Check-in</strong> (type the code shown in class);</li>
@@ -631,6 +757,9 @@
 </li>
 <li><strong>Marks &amp; Result:</strong> every mark with remarks. Your running total appears too if your lecturer has turned it on.</li>
 <li><strong>Course Content / Announcements:</strong> files for your courses, the ebook library, and messages from your lecturer. PDFs open inside the app — use <strong>+ / −</strong> to zoom and <strong>Download</strong> to keep a copy. Once opened, a PDF opens again without using more internet.</li>
+<li><strong>Course Feedback:</strong> when your lecturer opens a survey, an invitation appears on your dashboard. Answer each question and press <strong>Submit</strong> (once only). Your answers are anonymous — your name and roll number are not saved with them.</li>
+<li><strong>Next class:</strong> your dashboard shows your next class (time and room) from your lecturer&#39;s timetable.</li>
+<li><strong>On a phone:</strong> five buttons at the bottom of the screen (Home, Attendance, Marks, Quizzes, Content); the ☰ menu has everything else.</li>
 <li><strong>Install on your phone:</strong> open the website in Chrome → <strong>⋮ → Add to Home screen</strong>.</li>
 </ol>
 <h2>9. How marks, attendance and coverage are calculated</h2>
@@ -638,16 +767,23 @@
 <p><strong>Attendance % = (present + 0.5 × half) ÷ classes counted × 100</strong></p>
 <p><strong>Each assessment type</strong> (quizzes, assignments, presentations, tasks, internal exams) works like this:</p>
 <ul>
-<li>Only items with &quot;Count in gradebook&quot; ticked and a total above 0 are used, inside the chosen date range.</li>
+<li>Only items with &quot;Count in gradebook&quot; ticked and a total above 0 are used, inside the chosen date range. Each item adds to the category chosen in its <strong>Counts in</strong> box (by default its own type: a quiz to Quizzes, an exam to Internal Exams…).</li>
 <li>Each student&#39;s lowest N are dropped if set.</li>
 <li>The rest are combined by average of percentages, or total marks, as chosen in Settings.</li>
 </ul>
-<p><strong>Weighted total.</strong> With <em>Leave out &amp; rescale</em>, only components that already have marks are used:</p>
-<p><strong>Total % = Σ(weight × component %) ÷ Σ(weights of components with marks) + bonus − negative</strong></p>
-<p>With <em>Count as zero</em>, the bottom of that fraction is always 100. The total is kept between 0 and 100, then the grading scale gives the letter and grade points.</p>
+<p><strong>Category marks</strong> = the category&#39;s marks × its % (e.g. Assignments 80% of 10 = 8). Marks you set by hand (✎) replace this.</p>
+<p><strong>Total.</strong> With <em>Count as 0 marks</em>, the total is simply the sum of the category marks plus bonus minus negative, out of the course total (e.g. 9 + 8 + 0 + 20 = 37 / 50 = 74% → B). With <em>Leave it out until something is marked</em>, only categories that already have marks are used, and the % of those is shown on the full total:</p>
+<p><strong>Total % = Σ category marks ÷ Σ marks of categories with marks × 100 + (bonus − negative) ÷ course total × 100</strong></p>
+<p>The total is kept between 0 and the course total; the % then gives the letter grade and grade points. Categories that are not counted (e.g. the external exam) are never part of it.</p>
 <p><strong>GPA</strong> on the result card is the credit-hour weighted average of grade points.</p>
 <p><strong>Course coverage</strong> = lectures and revisions ticked ÷ all lectures and revisions in the plan. Exams and holidays are left out. <em>Pace</em> compares ticks with the number of lectures planned up to today.</p>
 <p><strong>Online quiz score</strong> = sum of marks for right answers − (negative fraction × marks) for wrong answers, never below 0.</p>
+<p><strong>CLO score (per student)</strong> — over every assessment ticked for that CLO (an assessment ticked for two CLOs counts fully for both; a mark above the total is capped at the total):</p>
+<p><strong>CLO % = marks obtained on mapped assessments ÷ total marks of those assessments × 100</strong></p>
+<p>A student <strong>attains</strong> the CLO when the CLO % is at least the attainment level (default 50%). Unmarked assessments are left out — unless Settings → Gradebook says blank marks after the due date count as zero, then they count as 0. The class <strong>achieves</strong> the CLO when at least the target share of assessed students attain it (default 60%). <strong>PLO attainment</strong> = average of its CLOs&#39; attainment %.</p>
+<p><strong>Course feedback:</strong> each rating is 1 (Strongly disagree) to 5 (Strongly agree). Question average = sum of ratings ÷ number of answers to that question; overall average = average of the question averages. Results are shown only from 3 answers upwards.</p>
+<p><strong>Merit list:</strong> course = weighted total %; term = credit-hour weighted GPA of the courses that have a result. Equal scores share a position, and the next position is skipped (1st, 1st, 3rd).</p>
+<p><strong>Group maker:</strong> group sizes differ by at most one. <em>Mixed ability</em> sorts students by current total and deals them out in a snake order (1-2-3-3-2-1…), so each group gets a fair share of strong students.</p>
 <h2>10. Backup and safety routine</h2>
 <table>
 <thead>
@@ -673,6 +809,7 @@
 <td>Keep backups, <code>signing.keystore</code> and <code>signing-key-info.txt</code> private</td>
 </tr>
 </tbody></table>
+<p><strong>Weekly automatic backup (optional, free):</strong> GitHub can save a backup every week into a private repository by itself. The steps are in <code>docs/AUTO-BACKUP.md</code> (about 10 minutes, once). The dashboard&#39;s <em>Free Plan &amp; Safety</em> panel shows the date of the last backup.</p>
 <p>To recover from a mistake, go to <strong>Backup → Restore from File</strong> and choose the latest .json file. This puts back the records in the file and leaves everything else as it is.</p>
 <h2>11. Troubleshooting: errors and fixes</h2>
 <table>
@@ -814,6 +951,51 @@
 <td>Use <strong>Download</strong> to open it on the device, or upload a fresh copy</td>
 </tr>
 <tr>
+<td>Students suddenly see &quot;Could not load&quot; or empty courses after an update</td>
+<td>The members list is on but their login is missing from it</td>
+<td>Settings → Maintenance → <strong>Re-check members list</strong>. If it still fails: <strong>Switch off (emergency)</strong> and send a screenshot</td>
+</tr>
+<tr>
+<td>Forgot your admin password</td>
+<td>—</td>
+<td>Sign-in page → type your email → <strong>Forgot password?</strong> → open the email from Firebase (check Spam) → choose a new password</td>
+</tr>
+<tr>
+<td>Student forgot their password</td>
+<td>—</td>
+<td>If they linked a recovery email: they use <em>Forgot password?</em> on the sign-in page with that email. Otherwise: Students → Edit → <strong>Give a new temporary password</strong> (send it with Copy or WhatsApp)</td>
+</tr>
+<tr>
+<td>A page, button or menu entry has disappeared</td>
+<td>That part is switched off</td>
+<td>Settings → Features &amp; Control → switch it on → Save Settings</td>
+</tr>
+<tr>
+<td>Students see &quot;closed by your lecturer&quot;</td>
+<td>The Student portal switch is off</td>
+<td>Settings → Features &amp; Control → Student portal on</td>
+</tr>
+<tr>
+<td>Feedback results say &quot;at least 3 students&quot;</td>
+<td>Fewer than 3 answers (to keep answers anonymous)</td>
+<td>Wait for more answers; the list shows how many have answered</td>
+</tr>
+<tr>
+<td>Attainment report shows &quot;No assessment mapped&quot;</td>
+<td>No assessment is ticked for that CLO</td>
+<td>Outcomes &amp; Attainment → Map assessments → tick it → Save mapping</td>
+</tr>
+<tr>
+<td>Rubric: &quot;marks add up to…&quot;</td>
+<td>The criteria marks don&#39;t add up to the total</td>
+<td>Change the criteria or the total marks so they match</td>
+</tr>
+<tr>
+<td>Question bank import: &quot;Nothing imported&quot;</td>
+<td>A row has a wrong answer letter or missing options</td>
+<td>Fix the rows named in the message, then import again</td>
+</tr>
+<tr>
 <td>Something else</td>
 <td>—</td>
 <td>Note the exact message, the page, and the time. Export a backup before trying fixes.</td>
@@ -881,7 +1063,7 @@
 </tr>
 <tr>
 <td>Weightage</td>
-<td>How many of the 100 marks each component carries</td>
+<td>How many marks each category carries (e.g. Mid-term 25 of an internal total of 50)</td>
 </tr>
 <tr>
 <td>Rescale</td>
@@ -961,10 +1143,81 @@
 <td>Backup → Download Backup (.json)</td>
 </tr>
 <tr>
+<td>Switch a part of the app on/off</td>
+<td>Settings → Features &amp; Control</td>
+</tr>
+<tr>
+<td>CLO attainment</td>
+<td>Outcomes &amp; Attainment → CLOs → Map assessments → Attainment report</td>
+</tr>
+<tr>
+<td>Department course file</td>
+<td>Course File → Build course file → Print / Save PDF</td>
+</tr>
+<tr>
+<td>Student feedback</td>
+<td>Course Feedback → New Survey → Open → Results</td>
+</tr>
+<tr>
+<td>Make a paper or quiz from saved questions</td>
+<td>Question Bank → tick → Printable paper / Make online quiz</td>
+</tr>
+<tr>
+<td>Pick a student / make groups / timer</td>
+<td>Classroom Tools</td>
+</tr>
+<tr>
+<td>Top students and certificates</td>
+<td>Merit List</td>
+</tr>
+<tr>
 <td>Update the app</td>
 <td>Section 3 of this guide</td>
 </tr>
 </tbody></table>
+<h2>13. Getting the best from the app — a semester routine</h2>
+<p><strong>Before the semester (about 1 hour)</strong></p>
+<ol>
+<li><strong>Settings → General:</strong> set the active term (e.g. <code>Spring 2027</code>). <strong>Courses:</strong> add or edit this term&#39;s courses and set their Term, credit hours and weightage.</li>
+<li><strong>Students:</strong> import the class list from Excel, with each student&#39;s course codes. Share roll numbers and passwords (the WhatsApp button helps).</li>
+<li><strong>Course Plans → Upload My Plan:</strong> upload the course outline you already have (Excel, PDF or Word), check the preview, <strong>Create checklist</strong>. Then <strong>Add to Calendar</strong> so every class is on your phone.</li>
+<li><strong>Course Content:</strong> upload the course outline PDF and week-1 notes. Post a welcome <strong>Announcement</strong>.</li>
+<li><strong>Timetable:</strong> add your weekly classes. <strong>Outcomes &amp; Attainment:</strong> write each course&#39;s CLOs. <strong>Settings → Features &amp; Control:</strong> switch off anything you won&#39;t use this term.</li>
+<li>Ask students to install the app (Add to Home Screen) and to save their calendar from <strong>Course Progress</strong>.</li>
+</ol>
+<p><strong>Every class (2 minutes)</strong></p>
+<ol>
+<li>Open <strong>Attendance</strong> → course → today. Use <strong>Live Check-in</strong> (QR on the projector) or tap the grid; approved leaves are already filled in.</li>
+<li>Tick the topic(s) you taught in the panel at the top → <strong>Save Attendance</strong>.</li>
+<li>Upload that lecture&#39;s slides or notes as a PDF in <strong>Course Content</strong>.</li>
+</ol>
+<p><strong>Every week (10 minutes)</strong></p>
+<ol>
+<li><strong>Attendance → Leave Requests:</strong> approve or reject.</li>
+<li>Enter marks for quizzes and assignments (or run an <strong>Online Quiz</strong>, which marks itself).</li>
+<li><strong>Dashboard:</strong> check the pace badge (behind/ahead of plan) and attendance warnings; send WhatsApp warnings from <strong>Report &amp; Warnings</strong>.</li>
+<li><strong>Backup → Download Backup (.json)</strong> and save it to Google Drive.</li>
+</ol>
+<p><strong>Before the mid-term and final</strong></p>
+<ol>
+<li><strong>Reports → At-Risk Students</strong> to see who is short of attendance or below the pass mark.</li>
+<li><strong>Exams &amp; Gradebook:</strong> add the exam, enter marks, check the gradebook, then <strong>Reports → Result Sheet / Student Result Card</strong> → Print / Save PDF.</li>
+<li><strong>Reports → Course Coverage</strong> shows what was taught against the plan — useful for your department file.</li>
+</ol>
+<p><strong>End of the semester</strong></p>
+<p>Two weeks before the end, open a <strong>Course Feedback</strong> survey. Map assessments to CLOs, then build each course&#39;s <strong>Course File</strong> and print the <strong>Merit List</strong> and certificates.</p>
+<ol>
+<li>Take a full backup with <strong>Include uploaded PDFs/files</strong> ticked, plus the Excel backup.</li>
+<li>Export the reports you need to keep (result sheets, attendance summary, coverage).</li>
+<li>Set students who have finished to <em>Graduated/Inactive</em> (their history stays), and change the active term in <strong>Settings</strong> for the next semester.</li>
+<li>To free space, remove old large PDFs you no longer need (keep your own copies), and clear Change History older than one year.</li>
+</ol>
+<p><strong>Tips</strong></p>
+<ul>
+<li>One plan file per course, kept up to date in Excel, can be re-uploaded at any time — ticks on topics with the same name are kept.</li>
+<li>Re-opening a PDF on the same phone costs no internet or free-plan reads, so students can revise offline.</li>
+<li>Everything you change is in <strong>Change History</strong>, so a wrong mark or attendance can always be traced and corrected.</li>
+</ul>
 </article>
       <nav class="guide-toc no-print" id="guide-toc"></nav>
     </div>
@@ -975,6 +1228,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-check-compat.js"></script>
 <script src="js/firebase-keys.js"></script>
 <script src="js/firebase-config.js"></script>
 <script src="js/auth.js"></script>

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Timetable · Sanaullah's Classroom</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0D1B2E">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script src="js/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<style>
+.tt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: 12px; }
+.tt-col { background: var(--paper); border: 1px solid var(--hairline); border-radius: 12px; padding: 12px; min-height: 120px; }
+.tt-col h3 { font-size: 14px; margin-bottom: 8px; display: flex; justify-content: space-between; }
+.tt-col.today { border-color: var(--brass); box-shadow: 0 0 0 1px var(--brass) inset; }
+.tt-slot { display: block; width: 100%; text-align: left; background: var(--parchment-2); border: 1px solid var(--hairline); border-left: 4px solid var(--brass); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; cursor: pointer; font: inherit; color: inherit; }
+.tt-slot:hover { border-color: var(--brass); }
+.tt-slot b { display: block; font-size: 13.5px; }
+.tt-slot span { font-size: 12px; color: var(--slate); }
+.tt-days { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+@media print { .tt-slot { border-left-width: 2px; } .tt-col { break-inside: avoid; } }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <aside class="sidebar" data-role="admin" data-active="timetable"></aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div><h1>Timetable</h1><div class="today" id="page-sub">Your weekly classes — the dashboards show the next class automatically</div></div>
+      <div class="user-chip">
+        <div><div id="admin-name">Loading…</div><span class="logout-link" id="logout-btn">Sign out</span></div>
+        <div class="avatar" id="admin-initial">·</div>
+      </div>
+    </div>
+
+    <div class="toolbar no-print">
+      <div class="gap-row"><span class="muted small" id="tt-count"></span></div>
+      <div class="toolbar-actions"><button class="btn btn-outline" id="tt-print">Print</button><button class="btn btn-primary-sm" id="tt-add">+ Add class</button></div>
+    </div>
+    <div class="print-only" id="tt-print-head"></div>
+    <div class="tt-grid" id="tt-grid"><div class="empty-state"><span class="loading-dot"></span> Loading…</div></div>
+  </main>
+</div>
+
+<div class="modal-backdrop" id="tt-modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tt-modal-title" style="max-width:560px;">
+    <h2 id="tt-modal-title">Add class</h2>
+    <form id="tt-form">
+      <input type="hidden" id="tt-id">
+      <div class="field"><label for="tt-course">Course</label><select id="tt-course" required></select></div>
+      <div class="field" style="margin-top:10px;"><label>Day(s)</label><div class="tt-days" id="tt-days"></div></div>
+      <div class="form-grid" style="margin-top:10px;">
+        <div class="field"><label for="tt-start">Starts</label><input type="time" id="tt-start" required></div>
+        <div class="field"><label for="tt-end">Ends</label><input type="time" id="tt-end" required></div>
+        <div class="field"><label for="tt-room">Room (optional)</label><input type="text" id="tt-room" maxlength="40" placeholder="e.g. Room 12"></div>
+        <div class="field"><label for="tt-note">Note (optional)</label><input type="text" id="tt-note" maxlength="60" placeholder="e.g. Lab"></div>
+      </div>
+      <div class="form-msg" id="tt-msg"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline hidden" id="tt-delete" style="border-color:var(--danger);color:var(--danger);margin-right:auto;">Remove</button>
+        <button type="button" class="btn btn-outline" id="tt-cancel">Cancel</button>
+        <button type="submit" class="btn btn-primary-sm" id="tt-save">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-check-compat.js"></script>
+<script src="js/firebase-keys.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/core.js"></script>
+<script src="js/grading.js"></script>
+<script src="js/timetable.js"></script>
+<script src="js/mobile-nav.js"></script>
+</body>
+</html>

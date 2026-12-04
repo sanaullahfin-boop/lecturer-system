@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Question Bank · Sanaullah's Classroom</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0D1B2E">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script src="js/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<style>
+.qb-opt { display: grid; grid-template-columns: 30px 1fr 110px; gap: 8px; align-items: center; margin-bottom: 6px; }
+.qb-opt b { color: var(--slate); text-align: right; }
+.qb-text { max-width: 520px; }
+.qb-text div { white-space: pre-wrap; }
+.qb-paper:empty { display: none; }
+.qb-paper { background: var(--paper); border: 1px solid var(--hairline); border-radius: 12px; padding: 24px; margin-top: 18px; }
+@media print {
+  .qb-paper { border: none; padding: 0; margin: 0; color: #000; }
+  .topbar { display: none !important; }
+}
+.qb-paper .pp-info { display: flex; gap: 30px; margin: 10px 0 16px; font-size: 13px; }
+.qb-paper .pp-info span { flex: 1; border-bottom: 1px solid #000; padding-bottom: 2px; }
+.qb-paper ol.pp-q > li { margin: 0 0 14px; break-inside: avoid; }
+.qb-paper .pp-marks { float: right; font-size: 12px; margin-left: 10px; }
+.qb-paper .pp-opts { list-style: none; padding: 4px 0 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 20px; }
+.qb-paper .pp-lines { border-bottom: 1px dotted #888; height: 26px; }
+.qb-paper .pp-key { break-before: page; }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <aside class="sidebar" data-role="admin" data-active="bank"></aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div><h1>Question Bank</h1><div class="today" id="page-sub">Save questions once, reuse them for online quizzes and printed papers</div></div>
+      <div class="user-chip">
+        <div><div id="admin-name">Loading…</div><span class="logout-link" id="logout-btn">Sign out</span></div>
+        <div class="avatar" id="admin-initial">·</div>
+      </div>
+    </div>
+
+    <div class="filter-row no-print">
+      <div class="field"><label for="qb-course">Course</label><select id="qb-course"><option value="">All courses</option></select></div>
+      <div class="field"><label for="qb-topic">Topic</label><select id="qb-topic"><option value="">All topics</option></select></div>
+      <div class="field"><label for="qb-diff">Difficulty</label><select id="qb-diff"><option value="">Any</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></div>
+      <div class="field"><label for="qb-type">Type</label><select id="qb-type"><option value="">Any</option><option value="mcq">MCQ</option><option value="multi">Multiple answers</option><option value="tf">True / False</option><option value="short">Short answer</option><option value="long">Long / essay (paper only)</option></select></div>
+      <div class="field grow"><label for="qb-search">Search</label><input type="search" id="qb-search" placeholder="Words in the question"></div>
+    </div>
+    <div class="toolbar no-print">
+      <div class="gap-row"><span class="muted small" id="qb-count"></span></div>
+      <div class="toolbar-actions">
+        <button class="btn btn-outline" id="qb-template">Excel template</button>
+        <label class="btn btn-outline" for="qb-import-file" style="cursor:pointer;">Import Excel</label><input type="file" id="qb-import-file" accept=".xlsx,.xls,.csv" class="visually-hidden">
+        <button class="btn btn-primary-sm" id="qb-new">+ New question</button>
+      </div>
+    </div>
+    <div class="banner no-print hidden" id="qb-selbar"><span id="qb-seltext"></span>
+      <span class="gap-row"><button class="btn btn-outline" id="qb-random">Pick at random…</button><button class="btn btn-outline" id="qb-paper">Printable paper</button><button class="btn btn-primary-sm" id="qb-quiz">Make online quiz</button><button class="link-btn small" id="qb-clear">Clear</button></span></div>
+    <div class="form-msg" id="qb-msg"></div>
+    <div class="table-panel no-print">
+      <table class="data-table">
+        <thead><tr><th style="width:36px"><input type="checkbox" id="qb-all" aria-label="Select all shown"></th><th>Question</th><th>Type</th><th>Level</th><th>Topic</th><th>Course</th><th class="r">Marks</th><th></th></tr></thead>
+        <tbody id="qb-body"><tr><td colspan="8"><div class="empty-state"><span class="loading-dot"></span> Loading…</div></td></tr></tbody>
+      </table>
+    </div>
+    <div id="qb-paper-out" class="qb-paper"></div>
+  </main>
+</div>
+
+<div class="modal-backdrop" id="qb-modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="qb-modal-title" style="max-width:720px;">
+    <h2 id="qb-modal-title">New question</h2>
+    <form id="qb-form">
+      <input type="hidden" id="qf-id">
+      <div class="form-grid">
+        <div class="field"><label for="qf-course">Course</label><select id="qf-course" required></select></div>
+        <div class="field"><label for="qf-topic">Topic</label><input type="text" id="qf-topic" maxlength="80" list="qf-topics" placeholder="e.g. Time value of money"><datalist id="qf-topics"></datalist></div>
+        <div class="field"><label for="qf-diff">Difficulty</label><select id="qf-diff"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select></div>
+        <div class="field"><label for="qf-clo">CLO (optional)</label><select id="qf-clo"><option value="">—</option></select></div>
+        <div class="field"><label for="qf-type">Type</label><select id="qf-type"><option value="mcq">MCQ (one answer)</option><option value="multi">Multiple answers</option><option value="tf">True / False</option><option value="short">Short answer</option><option value="long">Long / essay (paper only)</option></select></div>
+        <div class="field"><label for="qf-marks">Marks</label><input type="number" id="qf-marks" min="0.25" step="0.25" value="1" required></div>
+      </div>
+      <div class="field" style="margin-top:10px;"><label for="qf-text">Question</label><textarea id="qf-text" rows="3" maxlength="2000" required></textarea></div>
+      <div id="qf-options" style="margin-top:10px;"></div>
+      <div class="field hidden" id="qf-tf-wrap" style="margin-top:10px;"><label for="qf-tf">Correct answer</label><select id="qf-tf"><option value="true">True</option><option value="false">False</option></select></div>
+      <div class="field hidden" id="qf-short-wrap" style="margin-top:10px;"><label for="qf-short">Accepted answers (separate with | )</label><input type="text" id="qf-short" maxlength="400" placeholder="Net Present Value | NPV"></div>
+      <div class="field hidden" id="qf-long-wrap" style="margin-top:10px;"><label for="qf-guide">Marking guide (optional, printed only on the answer key)</label><textarea id="qf-guide" rows="2" maxlength="1000"></textarea></div>
+      <div class="form-msg" id="qf-msg"></div>
+      <div class="modal-actions"><button type="button" class="btn btn-outline" id="qf-cancel">Cancel</button><button type="submit" class="btn btn-primary-sm" id="qf-save">Save question</button></div>
+    </form>
+  </div>
+</div>
+<div class="modal-backdrop" id="qb-make-modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="qb-make-title" style="max-width:560px;">
+    <h2 id="qb-make-title">Make</h2>
+    <div class="form-grid">
+      <div class="field"><label for="mk-title">Title</label><input type="text" id="mk-title" maxlength="120"></div>
+      <div class="field"><label for="mk-course">Course</label><select id="mk-course"></select></div>
+      <div class="field" id="mk-date-wrap"><label for="mk-date">Date</label><input type="date" id="mk-date"></div>
+      <div class="field" id="mk-time-wrap"><label for="mk-time">Time allowed</label><input type="text" id="mk-time" maxlength="30" placeholder="e.g. 30 minutes"></div>
+    </div>
+    <div class="field" id="mk-instr-wrap" style="margin-top:10px;"><label for="mk-instr">Instructions</label><textarea id="mk-instr" rows="2" maxlength="600">Attempt all questions. Marks are shown against each question.</textarea></div>
+    <div id="mk-checks" style="margin-top:10px;">
+      <label class="check-row"><input type="checkbox" id="mk-shuffle"> Shuffle the order of questions</label>
+      <label class="check-row" id="mk-key-wrap"><input type="checkbox" id="mk-key" checked> Add an answer key (separate last page)</label>
+      <label class="check-row" id="mk-count-wrap"><input type="checkbox" id="mk-count" checked> Counts in the grade</label>
+    </div>
+    <div class="form-msg" id="mk-msg"></div>
+    <div class="modal-actions"><button type="button" class="btn btn-outline" id="mk-cancel">Cancel</button><button type="button" class="btn btn-primary-sm" id="mk-go">Make</button></div>
+  </div>
+</div>
+<div class="modal-backdrop" id="qb-rand-modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="qb-rand-title" style="max-width:460px;">
+    <h2 id="qb-rand-title">Pick questions at random</h2>
+    <p class="help">From the questions shown by your filters. Typical paper: a mix of easy, medium and hard.</p>
+    <div class="form-grid">
+      <div class="field"><label for="rd-easy">Easy</label><input type="number" id="rd-easy" min="0" value="0"></div>
+      <div class="field"><label for="rd-medium">Medium</label><input type="number" id="rd-medium" min="0" value="0"></div>
+      <div class="field"><label for="rd-hard">Hard</label><input type="number" id="rd-hard" min="0" value="0"></div>
+    </div>
+    <div class="muted small" id="rd-avail" style="margin-top:8px;"></div>
+    <div class="form-msg" id="rd-msg"></div>
+    <div class="modal-actions"><button type="button" class="btn btn-outline" id="rd-cancel">Cancel</button><button type="button" class="btn btn-primary-sm" id="rd-go">Select them</button></div>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-check-compat.js"></script>
+<script src="js/firebase-keys.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/core.js"></script>
+<script src="js/grading.js"></script>
+<script src="js/quiz-core.js"></script>
+<script src="js/question-bank.js"></script>
+<script src="js/mobile-nav.js"></script>
+</body>
+</html>

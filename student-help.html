@@ -6,9 +6,13 @@
 <title>Help · Sanaullah's Classroom</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0D1B2E">
-<link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <script src="js/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -27,8 +31,8 @@
 
     <article class="guide" id="guide"><h2>Using the student portal</h2>
 <ol>
-<li><strong>Sign in.</strong> Open the class website or app → <strong>Student</strong> tab → your roll number (e.g. <code>BSF-23-014</code>) and the password your lecturer gave you.</li>
-<li><strong>Change your password:</strong> <strong>My Account → Change My Password</strong>. You need your current password.</li>
+<li><strong>Sign in.</strong> Open the class website or app → <strong>Student</strong> tab → your roll number (e.g. <code>BSF-23-014</code>) and the temporary password your lecturer gave you. The first time, the app asks you to choose your own password — only you know it.</li>
+<li><strong>My Account:</strong> change your password (you need the current one), and add a <strong>Recovery email</strong>: confirm it from the email you receive, and from then on you can reset a forgotten password yourself (sign-in page → type your email → <em>Forgot password?</em>). After linking you can also sign in with that email instead of your roll number.</li>
 <li><strong>Dashboard:</strong><ul>
 <li>green banners for quizzes open now;</li>
 <li><strong>Class Check-in</strong> (type the code shown in class);</li>
@@ -56,6 +60,9 @@
 </li>
 <li><strong>Marks &amp; Result:</strong> every mark with remarks. Your running total appears too if your lecturer has turned it on.</li>
 <li><strong>Course Content / Announcements:</strong> files for your courses, the ebook library, and messages from your lecturer. PDFs open inside the app — use <strong>+ / −</strong> to zoom and <strong>Download</strong> to keep a copy. Once opened, a PDF opens again without using more internet.</li>
+<li><strong>Course Feedback:</strong> when your lecturer opens a survey, an invitation appears on your dashboard. Answer each question and press <strong>Submit</strong> (once only). Your answers are anonymous — your name and roll number are not saved with them.</li>
+<li><strong>Next class:</strong> your dashboard shows your next class (time and room) from your lecturer&#39;s timetable.</li>
+<li><strong>On a phone:</strong> five buttons at the bottom of the screen (Home, Attendance, Marks, Quizzes, Content); the ☰ menu has everything else.</li>
 <li><strong>Install on your phone:</strong> open the website in Chrome → <strong>⋮ → Add to Home screen</strong>.</li>
 </ol>
 </article>
@@ -66,6 +73,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-check-compat.js"></script>
 <script src="js/firebase-keys.js"></script>
 <script src="js/firebase-config.js"></script>
 <script src="js/auth.js"></script>

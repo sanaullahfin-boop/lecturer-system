@@ -6,9 +6,13 @@
 <title>Exams & Gradebook · Sanaullah's Classroom</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0D1B2E">
-<link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <script src="js/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
 <link rel="stylesheet" href="css/style.css">
 <style>
 .adj-input { width: 62px; padding: 5px 7px; border: 1px solid var(--hairline); border-radius: 6px; font-family: var(--font-mono); font-size: 12.5px; text-align: right; }
@@ -44,24 +48,19 @@ tr.fail td { background: rgba(181,72,77,0.05); }
       </div>
 
       <div class="panel" style="margin-bottom:18px;">
-        <h3>Weightage for this course <span class="muted small" style="font-family:var(--font-body);font-weight:400;">— must total 100. Set a weight to 0 to not charge that component.</span></h3>
-        <div class="weights-form">
-          <div class="field"><label>Attendance</label><input type="number" id="w-attendance" min="0" step="any"></div>
-          <div class="field"><label>Quizzes</label><input type="number" id="w-quiz" min="0" step="any"></div>
-          <div class="field"><label>Assignments</label><input type="number" id="w-assignment" min="0" step="any"></div>
-          <div class="field"><label>Presentations</label><input type="number" id="w-presentation" min="0" step="any"></div>
-          <div class="field"><label>Tasks</label><input type="number" id="w-task" min="0" step="any"></div>
-          <div class="field"><label>Internal Exams</label><input type="number" id="w-exam" min="0" step="any"></div>
-        </div>
+        <h3>Marks for this course <span class="muted small" style="font-family:var(--font-body);font-weight:400;">— any total (e.g. 50). 0 = not charged. Categories are set up in Settings.</span></h3>
+        <div class="weights-form" id="course-weights"></div>
         <div class="gap-row">
-          <span class="muted small">Total: <b id="w-sum">100</b></span>
+          <span class="muted small">Course total: <b id="w-sum">100</b> marks</span>
+          <span class="muted small" id="w-off"></span>
           <button class="btn btn-outline" id="btn-save-weights">Save for this Course</button>
-          <button class="btn btn-outline" id="btn-default-weights">Reset to Default</button>
-          <a class="link-btn small" href="settings.html#grading">More grading rules →</a>
+          <button class="btn btn-outline" id="btn-default-weights">Use the default marks</button>
+          <a class="link-btn small" href="settings.html#grading">Categories &amp; grading rules →</a>
           <span class="form-msg" id="weights-msg" style="display:inline-block;margin:0;"></span>
         </div>
       </div>
 
+      <div class="print-only" id="gb-print-head"></div>
       <div id="gb-summary" class="hidden" style="margin-bottom:18px;">
         <div class="panel-grid">
           <div class="panel"><h3>Class Summary</h3><div class="kpi-inline" id="gb-kpis"></div></div>
@@ -70,7 +69,8 @@ tr.fail td { background: rgba(181,72,77,0.05); }
       </div>
 
       <div class="toolbar no-print">
-        <div class="muted small" id="gb-note">Bonus / Negative are extra percentage points — edit them right in the table; totals update instantly.</div>
+        <div class="gap-row"><label class="check-row small"><input type="checkbox" id="gb-pct"> Show categories as %</label>
+          <span class="muted small" id="gb-note">Bonus / Negative are marks — type them in the table. ✎ sets a student's category marks by hand.</span></div>
         <div class="toolbar-actions">
           <button class="btn btn-outline" id="btn-export-gb">Export Excel</button>
           <button class="btn btn-outline" id="btn-print-gb">Print</button>
@@ -78,10 +78,11 @@ tr.fail td { background: rgba(181,72,77,0.05); }
       </div>
       <div class="table-panel table-scroll">
         <table class="data-table compact">
-          <thead><tr><th>Roll No.</th><th>Name</th><th class="r">Att.</th><th class="r">Quiz</th><th class="r">Assign.</th><th class="r">Pres.</th><th class="r">Task</th><th class="r">Exam</th><th class="r">Earned / Possible</th><th>Bonus</th><th>Neg.</th><th class="r">Total</th><th>Grade</th><th></th></tr></thead>
+          <thead id="gb-head"><tr><th>Roll No.</th><th>Name</th><th class="r">Total</th><th>Grade</th></tr></thead>
           <tbody id="gb-body"><tr><td colspan="14"><div class="empty-state">Select a course and click "Run Gradebook".</div></td></tr></tbody>
         </table>
       </div>
+      <div class="brand-print" id="gb-print-sign"></div>
     </div>
 
     <div id="tab-exams" class="hidden">
@@ -89,7 +90,7 @@ tr.fail td { background: rgba(181,72,77,0.05); }
     
     <div class="toolbar">
       <div class="gap-row">
-        <select id="gi-filter-course"><option value="">All courses</option></select>
+        <select id="gi-filter-course" aria-label="Filter by course"><option value="">All courses</option></select>
         <label class="check-row"><input type="checkbox" id="gi-all-terms"> Show all terms</label>
       </div>
       <div class="toolbar-actions">
@@ -121,11 +122,12 @@ tr.fail td { background: rgba(181,72,77,0.05); }
         <div class="field"><label>Course *</label><select id="gi-course"></select></div>
         <div class="field"><label id="gi-date-label">Date *</label><input type="date" id="gi-due"></div>
         <div class="field"><label id="gi-total-label">Total Marks *</label><input type="number" id="gi-total" min="0" step="any"></div>
-        <div class="field"><label>Gradebook</label>
-          <label class="check-row" style="margin-top:10px;"><input type="checkbox" id="gi-count" checked> Count this in the gradebook</label>
+        <div class="field"><label for="gi-category">Counts in</label><select id="gi-category"></select>
+          <label class="check-row" style="margin-top:8px;"><input type="checkbox" id="gi-count" checked> Count this in the gradebook</label>
         </div>
         <div class="field full hidden" id="gi-desc-wrap"><label>Description</label><textarea id="gi-desc" rows="2"></textarea></div>
         <div class="field full hidden" id="gi-instr-wrap"><label>Instructions</label><textarea id="gi-instructions" rows="2"></textarea></div>
+        <div class="field full" id="gi-rubric-wrap"><label for="gi-rubric">Rubric (optional) — one criterion per line: Criterion | marks</label><textarea id="gi-rubric" rows="3" placeholder="Content | 10&#10;Presentation | 5&#10;References | 5"></textarea><div class="muted small">With a rubric you mark each criterion and the total is added up for you. The criteria must add up to the total marks.</div></div>
         <div class="field full hidden" id="gi-attach-wrap"><label>Attachment link (optional)</label><input type="text" id="gi-attachment" placeholder="Google Drive or any https:// link"></div>
         <div class="field full hidden" id="gi-sub-wrap"><label class="check-row"><input type="checkbox" id="gi-allow-sub"> Students submit their work online (they paste a Google Drive / any https link before the due date)</label></div>
         <div class="field full">
@@ -173,10 +175,21 @@ tr.fail td { background: rgba(181,72,77,0.05); }
   </div>
 </div>
 
+<div class="modal-backdrop" id="ov-modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ov-title" style="max-width:520px;">
+    <h2 id="ov-title">Set marks by hand</h2>
+    <p class="help" id="ov-sub"></p>
+    <div class="table-scroll"><table class="data-table compact"><thead><tr><th>Category</th><th class="r">Calculated</th><th class="r">Your marks</th></tr></thead><tbody id="ov-body"></tbody></table></div>
+    <p class="muted small" style="margin-top:8px;">Leave a box empty to use the calculated marks. Your marks replace the calculation for this student only, and are shown with ✎.</p>
+    <div class="form-msg" id="ov-msg"></div>
+    <div class="modal-actions"><button type="button" class="btn btn-outline" id="ov-clear" style="margin-right:auto;">Clear all</button><button type="button" class="btn btn-outline" id="ov-cancel">Cancel</button><button type="button" class="btn btn-primary-sm" id="ov-save">Save</button></div>
+  </div>
+</div>
+
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-check-compat.js"></script>
 <script src="js/firebase-keys.js"></script>
 <script src="js/firebase-config.js"></script>
 <script src="js/auth.js"></script>

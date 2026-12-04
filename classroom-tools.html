@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Classroom Tools · Sanaullah's Classroom</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0D1B2E">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script src="js/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<style>
+.ct-stage { text-align: center; padding: 34px 20px; }
+.ct-name { font-family: var(--font-display); font-size: clamp(30px, 6vw, 56px); font-weight: 700; line-height: 1.15; min-height: 1.2em; word-break: break-word; }
+.ct-name.rolling { color: var(--slate); }
+.ct-sub { color: var(--slate); font-family: var(--font-mono); margin-top: 6px; }
+.ct-history { columns: 3 220px; font-size: 14px; padding-left: 22px; }
+.ct-history li { margin: 3px 0; break-inside: avoid; }
+.ct-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 12px; }
+.ct-group { background: var(--paper); border: 1px solid var(--hairline); border-top: 3px solid var(--brass); border-radius: 12px; padding: 12px 14px; break-inside: avoid; }
+.ct-group h3 { font-size: 15px; margin-bottom: 6px; }
+.ct-group li { list-style: none; padding: 3px 0; font-size: 14px; }
+.ct-group li span { color: var(--slate); font-family: var(--font-mono); font-size: 12px; margin-right: 6px; }
+.ct-time { font-family: var(--font-mono); font-size: clamp(64px, 16vw, 160px); font-weight: 600; letter-spacing: 2px; line-height: 1; }
+.ct-time.low { color: var(--warning); }
+.ct-time.done { color: var(--danger); animation: ct-blink 1s steps(2) infinite; }
+@keyframes ct-blink { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .ct-time.done { animation: none; } }
+#tm-panel:fullscreen { display: flex; flex-direction: column; justify-content: center; background: var(--parchment); }
+#tm-panel:fullscreen .ct-time { font-size: 28vw; }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <aside class="sidebar" data-role="admin" data-active="tools"></aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div><h1>Classroom Tools</h1><div class="today" id="page-sub">Pick a student, make groups, run a timer — nothing here changes your records</div></div>
+      <div class="user-chip">
+        <div><div id="admin-name">Loading…</div><span class="logout-link" id="logout-btn">Sign out</span></div>
+        <div class="avatar" id="admin-initial">·</div>
+      </div>
+    </div>
+
+    <div class="filter-row no-print">
+      <div class="field grow"><label for="ct-course">Course</label><select id="ct-course"></select></div>
+      <div class="field"><label class="check-row"><input type="checkbox" id="ct-course-all"> Show all terms</label></div>
+    </div>
+    <div class="filter-row no-print" style="margin-top:-6px;">
+      <label class="check-row"><input type="checkbox" id="ct-skip-absent" checked> Leave out students marked absent today</label>
+      <span class="muted small" id="ct-roster-info"></span>
+    </div>
+    <div class="tabs no-print">
+      <button class="tab-btn active" data-tab="picker">Random picker</button>
+      <button class="tab-btn" data-tab="groups">Group maker</button>
+      <button class="tab-btn" data-tab="timer">Timer</button>
+    </div>
+
+    <div id="tab-picker">
+      <div class="panel ct-stage">
+        <div class="ct-name" id="pk-name" aria-live="polite">—</div>
+        <div class="ct-sub" id="pk-roll">Press the button to pick a student</div>
+        <div class="gap-row" style="justify-content:center;margin-top:18px;">
+          <button class="btn btn-primary" id="pk-go">Pick a student</button>
+          <button class="btn btn-outline" id="pk-reset">Start again</button>
+        </div>
+        <label class="check-row" style="justify-content:center;margin-top:14px;"><input type="checkbox" id="pk-norepeat" checked> Everyone gets a turn before anyone is picked again</label>
+        <div class="muted small" id="pk-count" style="margin-top:6px;"></div>
+      </div>
+      <div class="panel" style="margin-top:14px;"><h3>Picked so far</h3><ol class="ct-history" id="pk-history"></ol></div>
+    </div>
+
+    <div id="tab-groups" class="hidden">
+      <div class="panel no-print">
+        <div class="filter-row" style="margin-bottom:0;">
+          <div class="field"><label for="gr-mode">Make</label><select id="gr-mode"><option value="size">Groups of…</option><option value="count">This many groups…</option></select></div>
+          <div class="field"><label for="gr-n">Number</label><input type="number" id="gr-n" min="1" max="200" value="4"></div>
+          <div class="field grow"><label for="gr-method">How</label><select id="gr-method"><option value="random">Random</option><option value="mixed">Mixed ability (spread the top students, using current totals)</option></select></div>
+          <div class="field"><button class="btn btn-primary-sm" id="gr-go">Make groups</button></div>
+        </div>
+        <div class="form-msg" id="gr-msg"></div>
+      </div>
+      <div class="gap-row no-print hidden" id="gr-actions" style="justify-content:flex-end;margin:12px 0;">
+        <button class="btn btn-outline" id="gr-copy">Copy</button>
+        <a class="btn btn-outline" id="gr-wa" target="_blank" rel="noopener">WhatsApp</a>
+        <button class="btn btn-outline" id="gr-excel">Excel</button>
+        <button class="btn btn-primary-sm" id="gr-print">Print</button>
+      </div>
+      <div class="print-only" id="gr-print-head"></div>
+      <div class="ct-groups" id="gr-out"></div>
+    </div>
+
+    <div id="tab-timer" class="hidden">
+      <div class="panel ct-stage" id="tm-panel">
+        <div class="ct-time" id="tm-display" role="timer" aria-live="off">05:00</div>
+        <div class="gap-row" style="justify-content:center;margin-top:10px;" id="tm-presets"></div>
+        <div class="gap-row" style="justify-content:center;margin-top:12px;">
+          <div class="field" style="width:120px;"><label for="tm-min">Minutes</label><input type="number" id="tm-min" min="0" max="180" step="0.5" value="5"></div>
+        </div>
+        <div class="gap-row" style="justify-content:center;margin-top:12px;">
+          <button class="btn btn-primary" id="tm-start">Start</button>
+          <button class="btn btn-outline" id="tm-reset">Reset</button>
+          <button class="btn btn-outline" id="tm-full">Full screen</button>
+        </div>
+        <label class="check-row" style="justify-content:center;margin-top:12px;"><input type="checkbox" id="tm-sound" checked> Beep when time is up</label>
+      </div>
+    </div>
+  </main>
+</div>
+
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-check-compat.js"></script>
+<script src="js/firebase-keys.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/core.js"></script>
+<script src="js/grading.js"></script>
+<script src="js/classroom-tools.js"></script>
+<script src="js/mobile-nav.js"></script>
+</body>
+</html>

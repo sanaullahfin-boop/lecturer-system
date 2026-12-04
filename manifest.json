@@ -5,7 +5,7 @@
   "display": "standalone",
   "background_color": "#0D1B2E",
   "theme_color": "#0D1B2E",
-  "description": "A personal classroom manager: course plans & coverage, attendance, gradebook, reports \u2014 works offline.",
+  "description": "A personal classroom manager: course plans & coverage, attendance, gradebook, reports — works offline.",
   "icons": [
     {
       "src": "icons/icon-192.png",
@@ -20,7 +20,13 @@
       "purpose": "any"
     },
     {
-      "src": "icons/icon-512.png",
+      "src": "icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -38,7 +44,7 @@
       "url": "./attendance.html",
       "icons": [
         {
-          "src": "icons/icon-192.png",
+          "src": "icons/icon-maskable-192.png",
           "sizes": "192x192"
         }
       ]
@@ -48,7 +54,7 @@
       "url": "./course-plan.html",
       "icons": [
         {
-          "src": "icons/icon-192.png",
+          "src": "icons/icon-maskable-192.png",
           "sizes": "192x192"
         }
       ]
@@ -58,10 +64,11 @@
       "url": "./marks.html",
       "icons": [
         {
-          "src": "icons/icon-192.png",
+          "src": "icons/icon-maskable-192.png",
           "sizes": "192x192"
         }
       ]
     }
-  ]
+  ],
+  "id": "./index.html"
 }

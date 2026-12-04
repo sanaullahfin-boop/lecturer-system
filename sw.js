@@ -8,7 +8,7 @@
 // Bump VERSION when you change files and want old caches cleared.
 // ==========================================================================
 
-const VERSION = 'sc-v4.0.0';
+const VERSION = 'sc-v5.1';
 const APP_FILES = [
   './',
   'admin-dashboard.html',
@@ -35,6 +35,7 @@ const APP_FILES = [
   'student-course-content.html',
   'student-course-plan.html',
   'student-dashboard.html',
+  'student-feedback.html',
   'student-help.html',
   'student-marks.html',
   'student-presentations.html',
@@ -43,8 +44,12 @@ const APP_FILES = [
   'students.html',
   'css/style.css',
   'manifest.json',
+  'icons/apple-touch-icon.png',
+  'icons/favicon-32.png',
   'icons/icon-192.png',
   'icons/icon-512.png',
+  'icons/icon-maskable-192.png',
+  'icons/icon-maskable-512.png',
   'js/admin-dashboard.js',
   'js/announcements.js',
   'js/assignments.js',
@@ -79,17 +84,15 @@ const APP_FILES = [
   'js/student-course-content.js',
   'js/student-course-plan.js',
   'js/student-dashboard.js',
+  'js/student-feedback.js',
   'js/student-marks.js',
   'js/student-presentations.js',
   'js/student-profile.js',
   'js/student-quizzes.js',
   'js/students.js',
-  'js/theme.js',
-  'js/vendor/jszip.min.js',
-  'js/vendor/pdf.min.js',
-  'js/vendor/pdf.worker.min.js'
+  'js/theme.js'
 ];
-const CDN_HOSTS = ['www.gstatic.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
+const CDN_HOSTS = ['www.gstatic.com', 'cdn.sheetjs.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(VERSION).then(cache =>
