@@ -3,6 +3,16 @@
 // in js/firebase-keys.js instead, which is loaded before this file.
 // ==========================================================================
 
+// App Check (v4.3, optional): proves requests come from your real website/app,
+// so nobody can use up your free daily limits with scripts. Only switched on
+// when a site key is pasted into js/firebase-keys.js.
+try {
+  if (typeof appCheckSiteKey !== 'undefined' && appCheckSiteKey && firebase.appCheck) {
+    firebase.appCheck().activate(appCheckSiteKey, true);
+    document.documentElement.classList.add('app-check-on');
+  }
+} catch (e) { /* never block the app if App Check can't start */ }
+
 const auth = firebase.auth();
 const db = firebase.firestore();
 

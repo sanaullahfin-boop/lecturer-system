@@ -8,6 +8,50 @@ let entries = [];
 requireAdmin(async (user, adminData) => {
   setUserChip((adminData && adminData.name) || user.email);
   await load();
+  loadErrors();
+});
+
+/* ---------- tabs ---------- */
+document.querySelectorAll('.tabs .tab-btn').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.tabs .tab-btn').forEach(x => x.classList.toggle('active', x === b));
+  ['changes', 'errors'].forEach(t => document.getElementById('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
+}));
+if (new URLSearchParams(location.search).get('tab') === 'errors') document.querySelector('.tab-btn[data-tab=errors]').click();
+
+/* ---------- app errors (errorLog) ---------- */
+let errors = [];
+function shortDevice(ua) {
+  ua = ua || '';
+  const os = /Android/i.test(ua) ? 'Android' : /iPhone|iPad/i.test(ua) ? 'iPhone/iPad' : /Windows/i.test(ua) ? 'Windows' : /Mac OS/i.test(ua) ? 'Mac' : /Linux/i.test(ua) ? 'Linux' : 'Other';
+  const br = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : '';
+  return br ? `${os} · ${br}` : os;
+}
+async function loadErrors() {
+  const body = document.getElementById('err-body');
+  try {
+    const snap = await db.collection('errorLog').orderBy('atLocal', 'desc').limit(200).get();
+    errors = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const week = new Date(Date.now() - 7 * 86400000).toISOString();
+    const recent = errors.filter(e => (e.atLocal || '') >= week).length;
+    const pill = document.getElementById('err-count');
+    pill.textContent = recent || ''; pill.classList.toggle('hidden', !recent);
+    body.innerHTML = errors.length ? errors.map(e => `<tr>
+      <td class="mono nowrap">${h(when(e))}</td>
+      <td class="small">${h((e.page || '').replace('.html', ''))}<div class="muted">v${h(e.version || '?')}</div></td>
+      <td style="max-width:420px;word-break:break-word;">${h(e.message)}${e.where ? `<div class="small muted mono">${h(e.where)}</div>` : ''}</td>
+      <td class="small">${h(e.role === 'student' ? 'Student' : e.role === 'admin' ? 'You (admin)' : e.role || '')}<div class="muted">${h(shortDevice(e.ua))}</div></td>
+    </tr>`).join('') : '<tr><td colspan="4"><div class="empty-state">No app errors recorded. 👍</div></td></tr>';
+  } catch (e) {
+    body.innerHTML = `<tr><td colspan="4"><div class="empty-state">Could not load: ${h(e.message)}${e.code === 'permission-denied' ? ' — publish the v4.2 security rules.' : ''}</div></td></tr>`;
+  }
+}
+document.getElementById('err-clear').addEventListener('click', async () => {
+  if (!errors.length || !confirm(`Delete all ${errors.length} error notes?`)) return;
+  try {
+    await writeInBatches(errors.map(e => b => b.delete(db.collection('errorLog').doc(e.id))));
+    toast('Error notes cleared.', 'info');
+    loadErrors();
+  } catch (e) { toast('Could not delete: ' + e.message, 'error'); }
 });
 
 async function load() {

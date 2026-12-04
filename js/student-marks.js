@@ -24,7 +24,7 @@ requireStudent(async (user, studentDoc) => {
       <td>${h(m.item.title)}</td><td>${h(TYPE_LABEL[m.type] || m.type)}</td><td class="mono">${h(m.item.courseCode)}</td>
       <td class="mono">${h(m.item.dueDate ? fmtDate(m.item.dueDate) : '—')}</td>
       <td class="r num">${m.marksObtained ?? '—'} / ${m.totalMarks ?? '—'}</td>
-      <td>${h(m.remarks || '—')}</td></tr>`).join('')
+      <td>${h(m.remarks || (m.rubricScores ? '' : '—'))}${m.rubricScores && (m.item.rubric || []).length ? `<div class="muted small">${h(rubricText(m.item.rubric, m.rubricScores))}</div>` : ''}</td></tr>`).join('')
       : `<tr><td colspan="6"><div class="empty-state">No marks recorded yet.</div></td></tr>`;
 
     if (settings.grading.showStandingToStudents && enrolled.length) {
@@ -49,7 +49,8 @@ requireStudent(async (user, studentDoc) => {
         cards.push(`<div class="progress-card">
           ${ringHTML(r.total || 0, 'sm ' + (r.total === null ? '' : r.passed ? 'ok' : 'danger'), r.total === null ? '—' : r.grade)}
           <div class="pc-body"><div class="pc-title">${h(c.id)} — ${h(c.title || '')}</div>
-          <div class="pc-meta">${r.total === null ? 'No marks yet' : `Current total <b>${r.total}%</b> · Grade <b>${h(r.grade)}</b> · based on ${r.possible} of 100 marks assessed so far`}</div></div></div>`);
+          <div class="pc-meta">${r.total === null ? 'No marks yet' : `Marks so far <b>${h(marksText(r))}</b> (${r.total}%) · Grade <b>${h(r.grade)}</b>`}</div>
+          ${r.total === null ? '' : `<div class="pc-meta muted">${countedCategories(c, settings).map(k => `${h(k.label)} ${r.compMarks[k.key] ?? '—'}/${k.weight}`).join(' · ')}</div>`}</div></div>`);
       });
       const el = document.getElementById('standing');
       el.innerHTML = `<div class="panel"><h3>My Current Standing</h3><div class="progress-list">${cards.join('')}</div>

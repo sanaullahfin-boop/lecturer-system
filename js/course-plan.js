@@ -196,10 +196,7 @@ function render() {
     yMax: 100, ySuffix: '%', markers, height: 220
   });
 
-  document.getElementById('plan-print-head').innerHTML = `<h2>${h(settings.institution.name || '')}</h2>
-    <div>${h(settings.institution.department || '')}</div>
-    <h2 style="margin-top:6px;">Course Plan — ${h(course.id)} ${h(course.title || '')}</h2>
-    <div>${h(settings.institution.teacher || '')} · Printed ${h(fmtDateLong(today))}</div><hr>`;
+  document.getElementById('plan-print-head').innerHTML = brandHeaderHTML(settings, `Course Plan — ${course.id} ${course.title || ''}`, [settings.institution.teacher, course.term].filter(Boolean).join(' · '));
 
   renderWeeks(stats, today);
 }

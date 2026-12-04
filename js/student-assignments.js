@@ -48,7 +48,7 @@ requireStudent(async (user, studentDoc) => {
 function submissionBox(it, sub) {
   const ms = sub && sub.submittedAt ? (sub.submittedAt.toMillis ? sub.submittedAt.toMillis() : sub.submittedAt.seconds * 1000) : null;
   const late = ms && it.dueDate && toLocalISO(new Date(ms)) > it.dueDate;
-  return `<form class="sub-form" data-item="${h(it.id)}" data-course="${h(it.courseCode)}" style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--hairline);">
+  return `<form class="sub-form" data-feature="submissions" data-item="${h(it.id)}" data-course="${h(it.courseCode)}" style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--hairline);">
     <div class="small" style="margin-bottom:6px;"><b>My submission</b> ${sub ? `· <a href="${safeUrl(sub.url)}" target="_blank" rel="noopener">open</a> · submitted ${h(new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))} <span class="chip ${late ? 'danger' : 'ok'}">${late ? 'Late' : 'On time'}</span>` : '<span class="chip warn">Not submitted yet</span>'}</div>
     <div class="gap-row">
       <input type="url" class="search-input sub-url" style="max-width:none;flex:2;" placeholder="Paste your Google Drive link (Share → Anyone with the link)" value="${h(sub ? sub.url : '')}" required>

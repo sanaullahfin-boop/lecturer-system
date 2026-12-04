@@ -42,6 +42,7 @@ requireStudent(async (user, studentDoc) => {
   const courseById = {};
   if (coursesSnap) coursesSnap.forEach(c => { courseById[c.id] = { id: c.id, ...c.data() }; });
   const threshold = Number(settings.attendance.warningThreshold);
+  if (featureOn(settings, 'timetable')) document.getElementById('next-class').innerHTML = nextClassHTML(settings, Object.values(courseById), enrolled, 'student');
 
   // Class check-in
   const ciSel = document.getElementById('ci-course-sel');
@@ -85,6 +86,17 @@ requireStudent(async (user, studentDoc) => {
     if (live.length) document.getElementById('quiz-banner').innerHTML = live.map(q =>
       `<div class="banner ok"><span><b>Online quiz open:</b> ${h(q.title)} (${h(q.courseCode)}) · ${q.online.durationMin} min</span><a href="student-quizzes.html?take=${encodeURIComponent(q.id)}">Start →</a></div>`).join('');
   } catch (e) { /* quizzes optional */ }
+
+  // Course feedback banner (v5.0): open surveys not yet answered
+  if (featureOn(settings, 'feedback') && enrolled.length) {
+    try {
+      const sv = (await getWhereIn('feedbackSurveys', 'courseCode', enrolled)).map(x => ({ id: x.id, ...x.data() })).filter(s => s.status === 'open');
+      const answered = await Promise.all(sv.map(s => db.collection('feedbackMarkers').doc(s.id + '__' + user.uid).get().then(x => x.exists, () => true)));
+      const todo = sv.filter((s, i) => !answered[i]);
+      if (todo.length) document.getElementById('feedback-banner').innerHTML = todo.map(s =>
+        `<div class="banner info"><span><b>Course feedback:</b> ${h(s.title)} (${h(s.courseCode)}) — anonymous, takes 2 minutes</span><a href="student-feedback.html">Answer →</a></div>`).join('');
+    } catch (e) { /* feedback optional */ }
+  }
 
   // Overall attendance
   let attended = 0, counted = 0;

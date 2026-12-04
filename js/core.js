@@ -94,7 +94,8 @@ function excelToISODate(v) {
 /* ---------------- Settings ---------------- */
 
 const DEFAULT_SETTINGS = {
-  institution: { name: '', department: '', teacher: 'Dr. Sanaullah' },
+  institution: { name: '', department: '', teacher: 'Dr. Sanaullah', designation: '', logo: '', signature2: 'Head of Department' },
+  features: {},
   activeTerm: '',
   attendance: {
     // What each status means for attendance %:
@@ -122,7 +123,8 @@ const DEFAULT_SETTINGS = {
   grading: {
     defaultWeights: { attendance: 10, quiz: 15, assignment: 20, presentation: 10, task: 5, exam: 40 },
     missingComponent: 'rescale', // 'rescale' (fair: ignore components with no marks yet) or 'zero'
-    blankMarks: 'ignore',        // 'ignore' (blank = not graded yet) or 'zero' (blank after due date = 0)
+    blankMarks: 'ignore',        // 'ignore' (blank = not graded yet), 'zero' (blank after due date = 0) or 'zeroAlways'
+    gradebookView: 'marks',      // 'marks' (Assignments 7.5 / 10 · Total 38 / 50) or 'percent'
     aggregation: 'average',      // 'average' of percentages, or 'sum' of marks
     dropLowest: { quiz: 0, assignment: 0, presentation: 0, task: 0, exam: 0 },
     passMark: 45,
@@ -138,7 +140,7 @@ const DEFAULT_SETTINGS = {
   whatsapp: {
     countryCode: '92',
     attendanceTemplate: 'Dear {name} ({roll}), your attendance in {course} is {pct}%, which is below the required {threshold}%. Please attend classes regularly. — {teacher}',
-    resultTemplate: 'Dear {name} ({roll}), your current standing in {course} is {total}% (Grade {grade}). — {teacher}'
+    resultTemplate: 'Dear {name} ({roll}), your current marks in {course} are {marks} ({total}%, Grade {grade}). — {teacher}'
   },
   plan: { weeks: 16, midtermWeek: 8, finalWeek: 16, meetingDays: [1, 3, 5] },
   lists: {
@@ -235,21 +237,27 @@ async function loadSettings(force) {
       const cached = JSON.parse(sessionStorage.getItem(SETTINGS_CACHE_KEY) || 'null');
       if (cached && Date.now() - cached.t < 10 * 60 * 1000) {
         _settingsCache = normalizeSettings(deepMerge(DEFAULT_SETTINGS, cached.v), cached.v);
+        try { applyFeatures(_settingsCache); } catch (e) { }
         return _settingsCache;
       }
     } catch (e) { /* ignore */ }
   }
-  let stored = {};
+  let stored = {}, failed = false;
   try {
     const doc = await db.collection('settings').doc('app').get();
     if (doc.exists) stored = doc.data();
-  } catch (e) { console.warn('Settings not readable yet, using defaults:', e.message); }
+  } catch (e) { failed = true; console.warn('Settings not readable yet, using defaults:', e.message); }
   _settingsCache = normalizeSettings(deepMerge(DEFAULT_SETTINGS, stored), stored);
-  try { sessionStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify({ t: Date.now(), v: stored })); } catch (e) { }
+  // v5.1: if your settings could not be read (e.g. no internet and nothing cached), the defaults are only
+  // a stand-in: they are not remembered, and the Settings page refuses to save over your real settings.
+  if (failed) Object.defineProperty(_settingsCache, '_loadFailed', { value: true, enumerable: false });
+  else try { sessionStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify({ t: Date.now(), v: stored })); } catch (e) { }
+  try { applyFeatures(_settingsCache); } catch (e) { }
   return _settingsCache;
 }
 
 async function saveSettings(partial) {
+  if (_settingsCache && _settingsCache._loadFailed) throw new Error('Your saved settings could not be loaded (no internet?), so nothing was saved — reload the page when you are online and try again.');
   await db.collection('settings').doc('app').set(partial, { merge: true });
   try { sessionStorage.removeItem(SETTINGS_CACHE_KEY); } catch (e) { }
   return loadSettings(true);
@@ -336,6 +344,10 @@ const ADMIN_NAV = [
   ['Teaching', [
     ['plans', 'course-plan.html', 'Course Plans'],
     ['attendance', 'attendance.html', 'Attendance'],
+    ['timetable', 'timetable.html', 'Timetable'],
+    ['tools', 'classroom-tools.html', 'Classroom Tools']
+  ]],
+  ['People', [
     ['students', 'students.html', 'Students'],
     ['courses', 'courses.html', 'Courses']
   ]],
@@ -343,15 +355,22 @@ const ADMIN_NAV = [
     ['assignments', 'assignments.html', 'Assignments'],
     ['quizzes', 'quizzes-tasks.html', 'Quizzes & Tasks'],
     ['onlinequiz', 'quiz-builder.html', 'Online Quizzes'],
+    ['bank', 'question-bank.html', 'Question Bank'],
     ['presentations', 'presentations.html', 'Presentations'],
     ['marks', 'marks.html', 'Exams & Gradebook']
+  ]],
+  ['Quality (OBE)', [
+    ['obe', 'outcomes.html', 'Outcomes & Attainment'],
+    ['coursefile', 'course-file.html', 'Course File'],
+    ['feedback', 'feedback.html', 'Course Feedback']
   ]],
   ['Communication', [
     ['announcements', 'announcements.html', 'Announcements'],
     ['content', 'course-content.html', 'Course Content']
   ]],
-  ['System', [
+  ['Reports & System', [
     ['reports', 'reports.html', 'Reports'],
+    ['merit', 'merit.html', 'Merit List'],
     ['settings', 'settings.html', 'Settings'],
     ['backup', 'backup.html', 'Backup'],
     ['history', 'history.html', 'Change History'],
@@ -366,7 +385,8 @@ const STUDENT_NAV = [
     ['marks', 'student-marks.html', 'Marks & Result'],
     ['quizzes', 'student-quizzes.html', 'Online Quizzes'],
     ['assignments', 'student-assignments.html', 'Assignments'],
-    ['presentations', 'student-presentations.html', 'Presentations']
+    ['presentations', 'student-presentations.html', 'Presentations'],
+    ['feedback', 'student-feedback.html', 'Course Feedback']
   ]],
   ['Resources', [
     ['content', 'student-course-content.html', 'Course Content'],
@@ -384,25 +404,370 @@ function applyTheme(pref) {
 }
 function themeLabel(p) { return p === 'dark' ? '☾ Dark' : p === 'light' ? '☀ Light' : '◐ Auto'; }
 
+/* ---------------- Feature switches (v5.0) ----------------
+// Settings → Features & Control. Every module can be switched off: its menu
+// links, buttons and panels disappear, its pages say "switched off", and the
+// security rules refuse student actions for it (check-in, leave, submissions,
+// online quizzes, feedback) — so a switch really is a switch.
+*/
+const FEATURES = [
+  // key, label, what it controls, admin menu keys, student menu keys
+  ['studentPortal', 'Student portal', 'Students can sign in and use the app. Switch off to close it for everyone except you (e.g. during result preparation).', [], []],
+  ['coursePlans', 'Course plans & progress', 'Course Plans page, progress rings, and the students\' Course Progress page.', ['plans'], ['plan']],
+  ['onlineQuizzes', 'Online quizzes', 'Building and taking online quizzes.', ['onlinequiz'], ['quizzes']],
+  ['checkin', 'Live check-in (QR / code)', 'The Live Check-in button and the students\' Class Check-in box.', [], []],
+  ['leave', 'Leave requests', 'Students request leave; you approve on Attendance → Leave Requests.', [], []],
+  ['submissions', 'Online assignment submission', 'Students paste a Drive link to submit assignments.', [], []],
+  ['presentations', 'Presentations', 'Presentation scheduling and marks.', ['presentations'], ['presentations']],
+  ['content', 'Course content & ebooks', 'Uploaded PDFs, links and the ebook library.', ['content'], ['content']],
+  ['announcements', 'Announcements', 'Posting and reading announcements.', ['announcements'], ['announcements']],
+  ['timetable', 'Timetable & next class', 'Weekly timetable and the "next class" cards.', ['timetable'], []],
+  ['tools', 'Classroom tools', 'Random student picker, group maker, timer.', ['tools'], []],
+  ['bank', 'Question bank', 'Saved questions and quiz/paper builder.', ['bank'], []],
+  ['obe', 'OBE: outcomes, attainment & course file', 'CLOs, CLO attainment and the one-click course file.', ['obe', 'coursefile'], []],
+  ['feedback', 'Course feedback surveys', 'Anonymous course feedback from students.', ['feedback'], ['feedback']],
+  ['merit', 'Merit list & certificates', 'Top students and printable certificates.', ['merit'], []],
+  ['phoneBar', 'Students\' bottom bar on phones', 'Five quick buttons at the bottom of students\' phone screens.', [], []],
+  ['quickFind', 'Quick find (press /)', 'The search box at the top of the menu.', [], []],
+  ['errorLog', 'App error log', 'Record app errors from any device in Change History.', [], []],
+  ['whatsNew', '"What\'s new" note after updates', 'A short note once per device after each update.', [], []]
+];
+function featureOn(settings, key) {
+  const f = settings && settings.features;
+  return !(f && f[key] === false);
+}
+function cachedSettingsSync() {
+  if (_settingsCache) return _settingsCache;
+  try { const c = JSON.parse(sessionStorage.getItem(SETTINGS_CACHE_KEY) || 'null'); if (c) return { features: (c.v && c.v.features) || {} }; } catch (e) { }
+  return null;
+}
+/** Hides switched-off modules everywhere on the current page. */
+function applyFeatures(settings) {
+  if (!settings) return;
+  const off = FEATURES.filter(([k]) => !featureOn(settings, k)).map(([k]) => k);
+  document.body.classList.forEach(c => { if (c.startsWith('feature-off-')) document.body.classList.remove(c); });
+  off.forEach(k => document.body.classList.add('feature-off-' + k));
+  const aside = document.querySelector('aside.sidebar[data-role]');
+  if (!aside) return;
+  const role = aside.dataset.role, active = aside.dataset.active;
+  const hiddenKeys = new Set();
+  FEATURES.forEach(([k, , , adminKeys, studentKeys]) => { if (off.includes(k)) (role === 'student' ? studentKeys : adminKeys).forEach(x => hiddenKeys.add(x)); });
+  aside.querySelectorAll('.nav-link').forEach(a => {
+    const key = a.dataset.key;
+    a.classList.toggle('hidden', hiddenKeys.has(key));
+  });
+  aside.querySelectorAll('.nav-group').forEach(g => g.classList.toggle('hidden', ![...g.querySelectorAll('.nav-link')].some(a => !a.classList.contains('hidden'))));
+  // this page belongs to a switched-off module
+  const main = document.querySelector('main.main');
+  const pageOff = hiddenKeys.has(active) || (role === 'student' && off.includes('studentPortal'));
+  if (main && pageOff && !document.getElementById('feature-off-panel')) {
+    const f = role === 'student' && off.includes('studentPortal') ? FEATURES[0] : FEATURES.find(([k, , , a, s]) => (role === 'student' ? s : a).includes(active));
+    [...main.children].forEach(ch => { if (!ch.classList.contains('topbar')) ch.style.display = 'none'; });
+    main.insertAdjacentHTML('beforeend', `<div class="panel" id="feature-off-panel"><div class="empty-state">
+      <b>${h(f ? f[1] : 'This part')} ${role === 'student' && f && f[0] === 'studentPortal' ? 'is closed by your lecturer for now' : 'is switched off'}.</b><br>
+      ${role === 'admin' ? `Turn it on in <a href="settings.html#features">Settings → Features &amp; Control</a>.` : 'Please check again later.'}</div></div>`);
+  }
+}
+
+/* ---------------- Timetable (v5.0): settings/app.timetable ---------------- */
+// Each slot: { id, day: 0-6 (0 = Sunday), start: 'HH:MM', end: 'HH:MM', courseCode, room, note }
+const TT_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+function timetableSlots(settings, courseCodes) {
+  const all = (settings && Array.isArray(settings.timetable)) ? settings.timetable : [];
+  return all.filter(s => s && s.courseCode && Number.isInteger(Number(s.day)) && /^\d\d:\d\d$/.test(s.start || '') && /^\d\d:\d\d$/.test(s.end || '') && s.end > s.start
+    && (!courseCodes || courseCodes.includes(s.courseCode)))
+    .sort((a, b) => ((Number(a.day) + 6) % 7) - ((Number(b.day) + 6) % 7) || a.start.localeCompare(b.start));
+}
+function _atTime(base, hhmm) { const [hh, mm] = hhmm.split(':').map(Number); const d = new Date(base); d.setHours(hh, mm, 0, 0); return d; }
+/** The next classes from "now" (a class still running counts as "now"), up to 7 days ahead. */
+function nextClasses(slots, now, limit) {
+  const t = now || new Date(), out = [];
+  for (let k = 0; k <= 7; k++) {
+    const day = new Date(t); day.setDate(day.getDate() + k);
+    slots.filter(s => Number(s.day) === day.getDay()).forEach(s => {
+      const start = _atTime(day, s.start), end = _atTime(day, s.end);
+      if (end > t) out.push({ slot: s, start, end, ongoing: start <= t });
+    });
+  }
+  return out.sort((a, b) => a.start - b.start).slice(0, limit || 3);
+}
+/** "Now", "in 25 min", "in 3 h", "Tomorrow 09:00", "Monday 09:00" */
+function classWhenText(nc, now) {
+  const t = now || new Date();
+  if (nc.ongoing) return 'Now (until ' + nc.slot.end + ')';
+  const mins = Math.round((nc.start - t) / 60000);
+  const sameDay = nc.start.toDateString() === t.toDateString();
+  if (sameDay && mins < 60) return `In ${mins} min (${nc.slot.start})`;
+  if (sameDay) return `Today ${nc.slot.start} (in ${Math.floor(mins / 60)} h ${mins % 60} min)`;
+  const tm = new Date(t); tm.setDate(tm.getDate() + 1);
+  if (nc.start.toDateString() === tm.toDateString()) return 'Tomorrow ' + nc.slot.start;
+  return TT_DAYS[nc.start.getDay()] + ' ' + nc.slot.start;
+}
+function nextClassHTML(settings, courses, codes, role) {
+  const slots = timetableSlots(settings, codes);
+  if (!slots.length) return '';
+  const list = nextClasses(slots, new Date(), 2);
+  if (!list.length) return '';
+  const card = nc => {
+    const c = (courses || []).find(x => x.id === nc.slot.courseCode) || {};
+    return `<div class="next-class${nc.ongoing ? ' now' : ''}"><div class="nc-when">${h(classWhenText(nc))}</div>
+      <div class="nc-what"><b>${h(nc.slot.courseCode)}</b> ${h(c.title || '')}<span class="muted">${nc.slot.start}–${nc.slot.end}${nc.slot.room ? ' · ' + h(nc.slot.room) : ''}${nc.slot.note ? ' · ' + h(nc.slot.note) : ''}</span></div>
+      ${role === 'admin' ? `<a class="btn btn-outline" href="attendance.html?course=${encodeURIComponent(nc.slot.courseCode)}">Attendance →</a>` : ''}</div>`;
+  };
+  return `<div class="panel next-class-panel"><h3>${list[0].ongoing ? 'Class now' : 'Next class'}</h3>${list.map(card).join('')}
+    ${role === 'admin' ? '<a class="small" href="timetable.html">Full timetable →</a>' : ''}</div>`;
+}
+
+/* ---------------- Branded printouts (v5.0) ---------------- */
+/** Header for anything printed / saved as PDF: logo, institution, department, title. */
+function brandHeaderHTML(settings, title, meta) {
+  const inst = (settings && settings.institution) || {};
+  const logo = inst.logo && /^data:image\/(png|jpeg|webp);base64,/.test(inst.logo) ? `<img src="${inst.logo}" alt="">` : '';
+  return `<div class="brand-head">${logo}<div class="bh-text">
+      ${inst.name ? `<div class="bh-inst">${h(inst.name)}</div>` : ''}
+      ${inst.department ? `<div class="bh-dept">${h(inst.department)}</div>` : ''}
+      ${title ? `<div class="bh-title">${h(title)}</div>` : ''}
+      <div class="bh-meta">${meta ? h(meta) + ' · ' : ''}Printed ${h(fmtDateLong(localToday()))}</div>
+    </div>${logo ? '<div style="width:64px"></div>' : ''}</div>`;
+}
+/** Signature lines at the end of a printout. */
+function brandSignHTML(settings, firstLabel) {
+  const inst = (settings && settings.institution) || {};
+  const who = [inst.teacher, inst.designation].filter(Boolean).map(h).join('<br>');
+  return `<div class="brand-sign"><div>${who || 'Course Teacher'}<br><span class="muted">${h(firstLabel || 'Course Teacher')}</span></div>${inst.signature2 ? `<div>${h(inst.signature2)}</div>` : ''}</div>`;
+}
+
+/* ---------------- Quick find (v5.0): press "/" or Ctrl+K anywhere ---------------- */
+let _qfPeople = null;
+async function quickFindPeople(role) {
+  if (role !== 'admin') return [];
+  if (_qfPeople) return _qfPeople;
+  try {
+    const { courses, students } = await loadCoursesAndStudents();
+    _qfPeople = [
+      ...students.map(s => ({ kind: 'Student', label: `${s.name || ''} · ${s.id}`, hay: `${s.name || ''} ${s.id} ${s.phone || ''}`.toLowerCase(), href: `student-profile.html?roll=${encodeURIComponent(s.id)}` })),
+      ...courses.map(c => ({ kind: 'Course', label: `${c.id} · ${c.title || ''}`, hay: `${c.id} ${c.title || ''}`.toLowerCase(), href: `course-plan.html?course=${encodeURIComponent(c.id)}` }))
+    ];
+  } catch (e) { _qfPeople = []; }
+  return _qfPeople;
+}
+function openQuickFind(role) {
+  role = role || ((document.querySelector('aside.sidebar[data-role]') || {}).dataset || {}).role || 'admin';
+  if (document.getElementById('quick-find')) return;
+  const nav = role === 'student' ? STUDENT_NAV : ADMIN_NAV;
+  const pages = [];
+  nav.forEach(([group, links]) => links.forEach(([, href, label]) => pages.push({ kind: group, label, hay: (label + ' ' + group).toLowerCase(), href })));
+  const wrap = document.createElement('div');
+  wrap.className = 'modal-backdrop open';
+  wrap.id = 'quick-find';
+  wrap.innerHTML = `<div class="modal qf-modal" role="dialog" aria-modal="true" aria-label="Find">
+    <input type="search" id="qf-input" placeholder="${role === 'student' ? 'Type a page name…' : 'Type a page, student name, roll number or course…'}" autocomplete="off" aria-label="Search">
+    <div id="qf-list" class="qf-list" role="listbox"></div>
+    <div class="qf-hint small muted">↑ ↓ to move · Enter to open · Esc to close</div></div>`;
+  document.body.appendChild(wrap);
+  const input = document.getElementById('qf-input'), list = document.getElementById('qf-list');
+  let items = [], sel = 0, people = [];
+  const close = () => wrap.remove();
+  const draw = () => {
+    const q = input.value.trim().toLowerCase();
+    const words = q.split(/\s+/).filter(Boolean);
+    const match = x => words.every(w => x.hay.includes(w));
+    items = (q ? [...pages.filter(match), ...people.filter(match).slice(0, 30)] : pages).slice(0, 40);
+    sel = Math.min(sel, Math.max(0, items.length - 1));
+    list.innerHTML = items.length ? items.map((x, i) => `<a class="qf-item${i === sel ? ' sel' : ''}" href="${h(x.href)}" role="option" aria-selected="${i === sel}"><span>${h(x.label)}</span><span class="qf-kind">${h(x.kind)}</span></a>`).join('')
+      : '<div class="empty-state small">Nothing found.</div>';
+  };
+  input.addEventListener('input', () => { sel = 0; draw(); });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { sel = Math.min(items.length - 1, sel + 1); draw(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { sel = Math.max(0, sel - 1); draw(); e.preventDefault(); }
+    else if (e.key === 'Enter' && items[sel]) { location.href = items[sel].href; }
+    else if (e.key === 'Escape') close();
+  });
+  wrap.addEventListener('click', e => { if (e.target === wrap) close(); });
+  draw();
+  input.focus();
+  quickFindPeople(role).then(p => { people = p; if (input.value.trim()) draw(); });
+}
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+  if (!document.querySelector('aside.sidebar[data-role]')) return;
+  if (((e.key === '/' && !typing) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) && featureOn(cachedSettingsSync(), 'quickFind')) { e.preventDefault(); openQuickFind(); }
+  // Esc closes the top-most open pop-up window (accessibility)
+  if (e.key === 'Escape') {
+    const open = [...document.querySelectorAll('.modal-backdrop.open')].pop();
+    if (open && open.id !== 'quick-find') open.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  }
+});
+
+/* ---------------- Members list (v4.3) ----------------
+// /members/{uid} marks a login as yours or one of your students. With
+// settings/membersActive switched on, the security rules let only members
+// read course data, so strangers who create a Firebase login see nothing.
+*/
+function memberWriteOp(uid, roll) {
+  return b => b.set(db.collection('members').doc(uid), { role: 'student', rollNumber: roll, at: new Date().toISOString() });
+}
+async function addMember(uid, roll) {
+  // never block saving a student: if this fails (e.g. old rules), the daily check adds it later
+  if (uid) await db.collection('members').doc(uid).set({ role: 'student', rollNumber: roll, at: new Date().toISOString() }).catch(() => { });
+}
+async function removeMember(uid) {
+  if (uid) await db.collection('members').doc(uid).delete().catch(() => { });
+}
+/** Makes /members match the students list (adds missing, removes old). Admin only. */
+async function syncMembers() {
+  const [stuSnap, memSnap] = await Promise.all([db.collection('students').get(), db.collection('members').get()]);
+  const have = {};
+  memSnap.forEach(d => { have[d.id] = d.data(); });
+  const want = {};
+  stuSnap.forEach(d => { const x = d.data(); if (x.authUid) want[x.authUid] = d.id; });
+  const me = auth.currentUser && auth.currentUser.uid;
+  const ops = [];
+  let added = 0, removed = 0;
+  if (me && !have[me]) { ops.push(b => b.set(db.collection('members').doc(me), { role: 'admin', at: new Date().toISOString() })); added++; }
+  Object.entries(want).forEach(([uid, roll]) => {
+    if (!have[uid] || have[uid].rollNumber !== roll) { ops.push(memberWriteOp(uid, roll)); added++; }
+  });
+  Object.entries(have).forEach(([uid, m]) => {
+    if (m.role === 'student' && !want[uid]) { ops.push(b => b.delete(db.collection('members').doc(uid))); removed++; }
+  });
+  if (ops.length) await writeInBatches(ops);
+  try { localStorage.setItem('sc_members_synced', String(Date.now())); } catch (e) { }
+  return { added, removed, students: Object.keys(want).length };
+}
+async function membersActive() {
+  try { return (await db.collection('settings').doc('membersActive').get()).exists; } catch (e) { return false; }
+}
+
+/* ---------------- Version, What's new, error log (v4.2) ---------------- */
+const APP_VERSION = '5.1';
+const WHATS_NEW = {
+  admin: [
+    'Grading in MARKS: give each category its marks (e.g. Attendance 10, Assignments 10, Presentations 5, Mid-term 25 = 50). They no longer have to add up to 100.',
+    'Your own categories (Mid-term, Sessional, Class participation…) and a "Count" switch — keep e.g. "External exam 50" listed but out of the total. Settings → Gradebook Rules.',
+    'Each quiz, assignment or exam has a "Counts in" box. "Not marked yet" can count as 0 marks.',
+    'Gradebook, result sheet, result card and Excel show marks (38.5 / 50), % and grade. ✎ sets a student\'s category marks by hand; bonus/negative are now marks.'
+  ],
+  student: [
+    'Your Marks page shows your marks so far for each part of the course (e.g. Assignments 8/10) and your total, if your lecturer has switched this on.',
+    'You can type your roll number in small or capital letters when signing in.'
+  ]
+};
+
+(function captureErrors() {
+  const seen = new Set();
+  let sent = 0;
+  const IGNORE = /ResizeObserver loop|^Script error\.?$|chrome-extension:|moz-extension:|safari-extension:/i;
+  function report(message, where) {
+    try {
+      message = String(message || '').trim();
+      where = String(where || '');
+      if (!message || IGNORE.test(message) || IGNORE.test(where)) return;
+      if (typeof db === 'undefined' || typeof auth === 'undefined' || !auth.currentUser || !navigator.onLine) return;
+      if (!featureOn(cachedSettingsSync(), 'errorLog')) return;
+      const key = message + '|' + where;
+      if (seen.has(key) || sent >= 5) return;   // at most 5 different errors per page visit
+      seen.add(key); sent++;
+      const aside = document.querySelector('aside.sidebar[data-role]');
+      db.collection('errorLog').add({
+        at: firebase.firestore.FieldValue.serverTimestamp(),
+        atLocal: new Date().toISOString(),
+        page: (location.pathname.split('/').pop() || 'index.html').slice(0, 80),
+        message: message.slice(0, 300),
+        where: where.replace(location.origin, '').slice(0, 200),
+        version: APP_VERSION,
+        role: aside ? aside.dataset.role : 'login',
+        ua: navigator.userAgent.slice(0, 160)
+      }).catch(() => { });
+    } catch (e) { /* never let the error logger cause an error */ }
+  }
+  window.addEventListener('error', e => report(e.message, e.filename ? `${e.filename}:${e.lineno || ''}` : ''));
+  window.addEventListener('unhandledrejection', e => {
+    const r = e.reason;
+    report('Unhandled: ' + (r && (r.code ? r.code + ' — ' : '') + (r && r.message ? r.message : r)), r && r.stack ? String(r.stack).split('\n')[1] || '' : '');
+  });
+  window.reportAppError = report;
+})();
+
+/** A clear ribbon on the TEST COPY of the app (Firebase project id containing "test"). */
+function markTestCopy() {
+  try {
+    if (typeof firebaseConfig === 'undefined' || !/test|demo/i.test(firebaseConfig.projectId || '')) return;
+    if (document.getElementById('test-copy-ribbon')) return;
+    const r = document.createElement('div');
+    r.id = 'test-copy-ribbon';
+    r.textContent = 'TEST COPY — practice here; this is not your real app';
+    document.body.prepend(r);
+    document.title = '[TEST] ' + document.title;
+  } catch (e) { }
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', markTestCopy); else markTestCopy();
+
+function showWhatsNew(role) {
+  let last = null;
+  try { last = localStorage.getItem('sc_seen_version'); localStorage.setItem('sc_seen_version', APP_VERSION); } catch (e) { return; }
+  if (!last || last === APP_VERSION) return;    // first visit on this device, or already seen
+  const items = WHATS_NEW[role] || [];
+  if (!items.length) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'modal-backdrop open';
+  wrap.id = 'whats-new';
+  wrap.innerHTML = `<div class="modal" style="max-width:460px;">
+    <h3>What's new in version ${h(APP_VERSION)}</h3>
+    <ul style="margin:10px 0 18px;padding-left:20px;line-height:1.6;">${items.map(x => `<li>${h(x)}</li>`).join('')}</ul>
+    <div style="text-align:right;"><button class="btn btn-primary-sm" id="whats-new-ok">Got it</button></div></div>`;
+  document.body.appendChild(wrap);
+  const close = () => wrap.remove();
+  document.getElementById('whats-new-ok').addEventListener('click', close);
+  wrap.addEventListener('click', e => { if (e.target === wrap) close(); });
+}
+
 function renderSidebar() {
   const aside = document.querySelector('aside.sidebar[data-role]');
   if (!aside) return;
   const role = aside.dataset.role;
   const active = aside.dataset.active;
   const nav = role === 'student' ? STUDENT_NAV : ADMIN_NAV;
-  let html = `<div class="brand"><div class="seal">SC</div><div class="brand-name">Sanaullah's Classroom<small>${role === 'student' ? 'Student Portal' : 'Admin Console'}</small></div></div>`;
-  nav.forEach(([group, links]) => {
-    html += `<div class="nav-group-label">${h(group)}</div>`;
+  let html = `<a class="skip-link" href="#main-content">Skip to content</a>
+    <div class="brand"><img class="seal seal-logo" src="icons/icon-192.png" alt=""><div class="brand-name">Sanaullah's Classroom<small>${role === 'student' ? 'Student Portal' : 'Admin Console'}</small></div></div>
+    <button type="button" class="nav-search" id="nav-search-btn" aria-label="Find a page${role === 'student' ? '' : ', student or course'}">
+      <span aria-hidden="true">⌕</span> Find${role === 'student' ? ' a page' : ' anything'}… <kbd>/</kbd></button>
+    <nav aria-label="Main menu">`;
+  let closed = [];
+  try { closed = JSON.parse(localStorage.getItem('sc_nav_closed_' + role) || '[]'); } catch (e) { }
+  nav.forEach(([group, links], gi) => {
+    if (!links.length) return;   // a group whose pages are not built yet
+    const hasActive = links.some(([key]) => key === active);
+    const open = hasActive || !closed.includes(group);
+    html += `<div class="nav-group${open ? '' : ' collapsed'}" data-group="${h(group)}">
+      <button type="button" class="nav-group-label" aria-expanded="${open}" aria-controls="nav-g${gi}">${h(group)}<span class="nav-caret" aria-hidden="true">▾</span></button>
+      <div class="nav-group-links" id="nav-g${gi}">`;
     links.forEach(([key, href, label]) => {
-      html += `<a class="nav-link${key === active ? ' active' : ''}" href="${href}">${h(label)}</a>`;
+      html += `<a class="nav-link${key === active ? ' active' : ''}" data-key="${key}" href="${href}"${key === active ? ' aria-current="page"' : ''}>${h(label)}</a>`;
     });
+    html += '</div></div>';
   });
+  html += '</nav>';
   html += `<div class="nav-spacer"></div>
     <div class="sidebar-footer">
       <span id="net-status"><span class="net-dot"></span>Online</span>
       <button type="button" class="theme-toggle" id="theme-toggle" title="Switch light / dark mode">${themeLabel(themePref())}</button>
-    </div>`;
+    </div>
+    <div class="app-version" title="App version">Version ${APP_VERSION}</div>`;
   aside.innerHTML = html;
+  aside.querySelectorAll('.nav-group-label').forEach(btn => btn.addEventListener('click', () => {
+    const g = btn.parentElement;
+    const nowOpen = g.classList.toggle('collapsed') === false;
+    btn.setAttribute('aria-expanded', String(nowOpen));
+    const names = [...aside.querySelectorAll('.nav-group.collapsed')].map(x => x.dataset.group);
+    try { localStorage.setItem('sc_nav_closed_' + role, JSON.stringify(names)); } catch (e) { }
+  }));
+  document.getElementById('nav-search-btn').addEventListener('click', () => openQuickFind(role));
+  aside.querySelector('.nav-search').dataset.feature = 'quickFind';
+  const main = document.querySelector('main.main') || document.querySelector('.main');
+  if (main && !main.id) main.id = 'main-content';
   document.getElementById('theme-toggle').addEventListener('click', (e) => {
     const order = ['auto', 'light', 'dark'];
     const next = order[(order.indexOf(themePref()) + 1) % 3];
@@ -410,6 +775,8 @@ function renderSidebar() {
     e.currentTarget.textContent = themeLabel(next);
   });
   updateNetStatus();
+  applyFeatures(cachedSettingsSync());
+  setTimeout(() => { const s = cachedSettingsSync(); if (featureOn(s, 'whatsNew')) showWhatsNew(role); }, 1200);
 }
 
 function updateNetStatus() {
@@ -499,8 +866,9 @@ function lineChartSVG(opts) {
 function columnChartSVG(opts) {
   const W = 640, H = opts.height || 200, L = 30, R = 10, T = 14, B = 28;
   const n = opts.values.length || 1;
-  const max = Math.max(4, Math.ceil(Math.max(1, ...opts.values) / 4) * 4);
-  const bw = (W - L - R) / n;
+  const max = opts.max || Math.max(4, Math.ceil(Math.max(1, ...opts.values) / 4) * 4);
+  const slot = (W - L - R) / n, bw = Math.min(slot, 110);   // bars never get absurdly wide
+  const x0 = L + (slot - bw) / 2;
   let g = '';
   for (let k = 0; k <= 4; k++) {
     const yy = T + (H - T - B) * (1 - k / 4);
@@ -509,13 +877,18 @@ function columnChartSVG(opts) {
   }
   opts.values.forEach((v, i) => {
     const bh = (H - T - B) * v / max;
-    const xx = L + i * bw + bw * 0.15;
+    const xx = x0 + i * slot + bw * 0.15;
     const color = (opts.colors && opts.colors[i]) || 'var(--brass)';
     g += `<rect x="${xx}" y="${H - B - bh}" width="${bw * 0.7}" height="${bh}" rx="3" style="fill:${color}"><title>${h(opts.labels[i])}: ${v}</title></rect>`;
     if (v > 0) g += `<text x="${xx + bw * 0.35}" y="${H - B - bh - 4}" text-anchor="middle" font-size="10" style="fill:var(--ink)">${v}</text>`;
     g += `<text x="${xx + bw * 0.35}" y="${H - 10}" text-anchor="middle" font-size="10.5" style="fill:var(--slate)">${h(opts.labels[i])}</text>`;
   });
-  return `<div class="chart-box"><svg viewBox="0 0 ${W} ${H}" role="img">${g}</svg></div>`;
+  if (opts.line !== undefined && opts.line !== null) {
+    const ly = T + (H - T - B) * (1 - Math.min(opts.line, max) / max);
+    g += `<line x1="${L}" x2="${W - R}" y1="${ly}" y2="${ly}" style="stroke:var(--brass-dark);stroke-dasharray:5 4;stroke-width:1.5" />`;
+    g += `<text x="${W - R}" y="${ly - 5}" text-anchor="end" font-size="10.5" style="fill:var(--brass-dark)">${h(opts.lineLabel || '')}</text>`;
+  }
+  return `<div class="chart-box"><svg viewBox="0 0 ${W} ${H}" role="img"${opts.label ? ` aria-label="${h(opts.label)}"` : ''}>${g}</svg></div>`;
 }
 
 function ringHTML(pct, cls, label) {
@@ -556,7 +929,29 @@ function waButtonHTML(phone, text, settings, label) {
 /* ---------------- Excel helper ---------------- */
 
 /** sheets: { 'Sheet Name': arrayOfRowObjects | {aoa: [[...]]} } */
-function downloadWorkbook(sheets, filename) {
+/* ---------------- Excel library, loaded only when needed (v4.5) ----------------
+// SheetJS is ~900 KB, so it is downloaded the first time someone uses an
+// Excel button (then kept by the offline cache), not on every page visit.
+*/
+const XLSX_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+let _xlsxLoading = null;
+function loadXlsx() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (!_xlsxLoading) {
+    _xlsxLoading = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = XLSX_URL; s.async = true;
+      s.onload = () => window.XLSX ? resolve(window.XLSX) : reject(new Error('Excel tool did not start'));
+      s.onerror = () => { _xlsxLoading = null; s.remove(); reject(new Error(navigator.onLine ? 'Could not load the Excel tool — check your internet and try again.' : 'The Excel tool needs internet the first time it is used. Connect and try again.')); };
+      document.head.appendChild(s);
+    });
+  }
+  return _xlsxLoading;
+}
+
+async function downloadWorkbook(sheets, filename) {
+  try { await loadXlsx(); }
+  catch (e) { if (typeof toast === 'function') toast(e.message, 'error'); else alert(e.message); return; }
   const wb = XLSX.utils.book_new();
   Object.entries(sheets).forEach(([name, data]) => {
     let ws, aoa;
@@ -577,6 +972,7 @@ function downloadWorkbook(sheets, filename) {
 
 /** Reads the first (or named) sheet of an uploaded Excel file as row objects or arrays. */
 async function readSheet(file, opts) {
+  await loadXlsx();
   const data = await file.arrayBuffer();
   const wb = XLSX.read(data);
   const name = (opts && opts.sheet && wb.SheetNames.find(n => n.toLowerCase() === opts.sheet.toLowerCase())) || wb.SheetNames[0];
@@ -639,7 +1035,7 @@ function logChange(action, detail, changes) {
 
 /* ---------------- Calendar (.ics) export ---------------- */
 
-function icsEscape(s) { return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
+function icsEscape(s) { return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
 /** events: [{date:'YYYY-MM-DD', title, description, uid}] → downloads an all-day calendar file */
 function downloadIcs(events, filename, calName) {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');

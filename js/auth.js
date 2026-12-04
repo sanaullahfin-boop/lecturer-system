@@ -42,9 +42,23 @@ async function loginAsAdmin(email, password) {
  * needing a real email account.
  */
 async function loginAsStudent(rollNumber, password) {
-  const roll = rollNumber.trim();
+  const typed = rollNumber.trim();
+  // v4.4: a student who linked a real email signs in with that email instead.
+  if (typed.includes('@')) return loginStudentByEmail(typed, password);
+  const roll = await resolveRollNumber(typed);
   const email = await getStudentAuthEmail(roll);
-  const cred = await auth.signInWithEmailAndPassword(email, password);
+  let cred;
+  try {
+    cred = await auth.signInWithEmailAndPassword(email, password);
+  } catch (err) {
+    // Roll number failed — maybe this student moved to email sign-in.
+    if (err && (err.code === 'auth/invalid-credential' || err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password')) {
+      let linked = false;
+      try { const l = await db.collection('studentLogins').doc(roll).get(); linked = l.exists && l.data().emailLinked === true; } catch (e) { }
+      if (linked) throw Object.assign(new Error('Wrong password — or, if you have linked and confirmed your email, type your email address instead of your roll number.'), { code: 'app/email-linked' });
+    }
+    throw err;
+  }
 
   // Direct get() by roll number (the document's own ID) — not a query.
   const studentDoc = await db.collection("students").doc(roll).get();
@@ -56,6 +70,32 @@ async function loginAsStudent(rollNumber, password) {
 
   localStorage.setItem(STUDENT_ROLL_CACHE_KEY, roll);
   return { user: cred.user, studentDoc };
+}
+
+/** v5.1: "bsf-23-001" finds "BSF-23-001" — tries the roll number as typed, then in capitals, then in small letters. */
+async function resolveRollNumber(typed) {
+  const tries = [...new Set([typed, typed.toUpperCase(), typed.toLowerCase()])];
+  for (const r of tries) {
+    try { if ((await db.collection('studentLogins').doc(r).get()).exists) return r; } catch (e) { return typed; }
+  }
+  return typed;
+}
+
+/** v4.4: sign-in with the real email a student linked in My Account. */
+async function loginStudentByEmail(email, password) {
+  const cred = await auth.signInWithEmailAndPassword(email, password);
+  const q = await db.collection('students').where('authUid', '==', cred.user.uid).limit(1).get();
+  if (q.empty) {
+    await auth.signOut();
+    throw new Error('This email is not linked to a student record. Students sign in with their roll number unless they linked an email in My Account.');
+  }
+  localStorage.setItem(STUDENT_ROLL_CACHE_KEY, q.docs[0].id);
+  return { user: cred.user, studentDoc: q.docs[0] };
+}
+
+/** True when the login uses the app's hidden internal email (not a real one). */
+function isInternalStudentEmail(email) {
+  return String(email || '').toLowerCase().endsWith('@' + STUDENT_EMAIL_DOMAIN);
 }
 
 function logout() {
@@ -142,6 +182,19 @@ function requireStudent(onReady) {
 }
 
 async function runStudentReady(onReady, user, doc) {
+  const d = doc.data() || {};
+  // v4.4: a temporary password from the lecturer must be replaced first.
+  if (d.mustChangePassword && !/student-account\.html/.test(location.pathname)) {
+    location.replace('student-account.html?first=1');
+    return;
+  }
+  // v4.4: finish linking a real email (after the student clicked the email link).
+  if (user.email && user.email.includes('@') && !isInternalStudentEmail(user.email) && d.recoveryEmail !== user.email) {
+    try {
+      await db.collection('students').doc(doc.id).update({ recoveryEmail: user.email });
+      await db.collection('studentLogins').doc(doc.id).update({ emailLinked: true });
+    } catch (e) { console.warn('Could not record the linked email', e); }
+  }
   try {
     await onReady(user, doc);
   } catch (e) {

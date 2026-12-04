@@ -1,5 +1,5 @@
 // ==========================================================================
-// FIRESTORE SECURITY RULES — v4 (adds uploaded files, leave requests, change history)
+// FIRESTORE SECURITY RULES — v5.0 (feature switches, OBE, feedback, question bank, timetable)
 // ==========================================================================
 // Paste this into: Firebase Console → Firestore Database → Rules → Publish
 //
@@ -22,6 +22,29 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
+    // ---- Feature switches (v5.0): Settings → Features & Control. When a
+    // feature is switched off, students can no longer use it (missing = on).
+    function featureOn(name) {
+      return !exists(/databases/$(database)/documents/settings/app)
+        || get(/databases/$(database)/documents/settings/app).data.get('features', {}).get(name, true) != false;
+    }
+
+    // ---- Members (v4.3) --------------------------------------------------
+    // A "member" is you (admin) or one of your students: their login has a
+    // document in /members/{uid}. Anyone can create a Firebase login with the
+    // public web key, so "signed in" alone is not enough to see course data.
+    // Until you click Settings -> Maintenance -> Activate members list, the
+    // app behaves exactly as before (no downtime during the upgrade).
+    function membersOn() {
+      return exists(/databases/$(database)/documents/settings/membersActive);
+    }
+    // (checked in the cheapest order: one lookup for a normal member)
+    function isMember() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/members/$(request.auth.uid))
+        || !membersOn() || isAdmin());
+    }
+
     function isOwningStudent(rollNumber) {
       return isSignedIn() &&
         get(/databases/$(database)/documents/students/$(rollNumber)).data.authUid == request.auth.uid;
@@ -33,17 +56,30 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ---- Members list (v4.3): written by the lecturer's app only. A member
+    // may read their own entry.
+    match /members/{uid} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
+      allow write: if isAdmin();
+    }
+
     // ---- Students: admin has full access. A student can read their own
     // record, and may change ONLY their own `loginPassword` field (used by
     // the "Change My Password" page so your copy stays in sync).
     match /students/{rollNumber} {
       allow read: if isAdmin() || (isSignedIn() && resource.data.authUid == request.auth.uid);
       allow create, delete: if isAdmin();
+      // v4.4: a student may only (a) remove an old stored password, (b) clear
+      // the "must change password" flag after choosing their own, (c) record
+      // the real email they now sign in with (must equal their login email).
       allow update: if isAdmin() || (
         isSignedIn() && resource.data.authUid == request.auth.uid &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['loginPassword']) &&
-        request.resource.data.loginPassword is string &&
-        request.resource.data.loginPassword.size() >= 6
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['loginPassword', 'mustChangePassword', 'passwordChangedAt', 'recoveryEmail']) &&
+        !('loginPassword' in request.resource.data) &&
+        (!('mustChangePassword' in request.resource.data) || request.resource.data.mustChangePassword == false) &&
+        (!('passwordChangedAt' in request.resource.data) || request.resource.data.passwordChangedAt is string) &&
+        (!('recoveryEmail' in request.resource.data) || request.resource.data.recoveryEmail == request.auth.token.email)
       );
     }
 
@@ -53,19 +89,25 @@ service cloud.firestore {
     match /studentLogins/{rollNumber} {
       allow get: if true;
       allow list: if isAdmin();
-      allow write: if isAdmin();
+      allow create, delete: if isAdmin();
+      // v4.4: a student may mark their own entry "emailLinked" (only a hint
+      // the sign-in page shows: "sign in with your email instead").
+      allow update: if isAdmin() || (
+        isOwningStudent(rollNumber) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['emailLinked']) &&
+        request.resource.data.emailLinked == true);
     }
 
     // ---- Courses, course plans, settings, grade item definitions,
-    // announcements, course files, ebooks: everyone signed in can read
+    // announcements, course files, ebooks: every member can read
     // (students need them), only the admin can change them.
-    match /courses/{id}        { allow read: if isSignedIn(); allow write: if isAdmin(); }
-    match /coursePlans/{id}    { allow read: if isSignedIn(); allow write: if isAdmin(); }
-    match /settings/{id}       { allow read: if isSignedIn(); allow write: if isAdmin(); }
-    match /gradeItems/{id}     { allow read: if isSignedIn(); allow write: if isAdmin(); }
-    match /announcements/{id}  { allow read: if isSignedIn(); allow write: if isAdmin(); }
-    match /courseContent/{id}  { allow read: if isSignedIn(); allow write: if isAdmin(); }
-    match /ebooks/{id}         { allow read: if isSignedIn(); allow write: if isAdmin(); }
+    match /courses/{id}        { allow read: if isMember(); allow write: if isAdmin(); }
+    match /coursePlans/{id}    { allow read: if isMember(); allow write: if isAdmin(); }
+    match /settings/{id}       { allow read: if isMember(); allow write: if isAdmin(); }
+    match /gradeItems/{id}     { allow read: if isMember(); allow write: if isAdmin(); }
+    match /announcements/{id}  { allow read: if isMember(); allow write: if isAdmin(); }
+    match /courseContent/{id}  { allow read: if isMember(); allow write: if isAdmin(); }
+    match /ebooks/{id}         { allow read: if isMember(); allow write: if isAdmin(); }
 
     // ---- Attendance (v2): one doc per student per course
     // ({COURSE}__{ROLL}, field `days` = { 'YYYY-MM-DD': status }).
@@ -100,7 +142,7 @@ service cloud.firestore {
     // Students can read it only while the quiz is open or closed — never
     // while it is still a draft, so questions stay hidden before the quiz.
     match /quizPapers/{itemId} {
-      allow read: if isAdmin() || (isSignedIn() &&
+      allow read: if isAdmin() || (isMember() &&
         get(/databases/$(database)/documents/gradeItems/$(itemId)).data.online.status in ['open', 'closed']);
       allow write: if isAdmin();
     }
@@ -115,7 +157,7 @@ service cloud.firestore {
 
       // A student starts their own attempt, only while the quiz is open and
       // inside its opening window. startedAt must be the server's clock.
-      allow create: if isSignedIn()
+      allow create: if featureOn('onlineQuizzes') && isSignedIn()
         && attemptId == request.resource.data.itemId + '__' + request.resource.data.rollNumber
         && isOwningStudent(request.resource.data.rollNumber)
         && request.resource.data.keys().hasOnly(['itemId', 'rollNumber', 'courseCode', 'status', 'startedAt', 'answers', 'tabSwitches'])
@@ -129,7 +171,7 @@ service cloud.firestore {
 
       // The student may save answers and submit — only until their own time
       // limit (+2 minutes grace) runs out, and never after submitting.
-      allow update: if isAdmin() || (isSignedIn()
+      allow update: if isAdmin() || (featureOn('onlineQuizzes') && isSignedIn()
         && isOwningStudent(resource.data.rollNumber)
         && resource.data.status == 'started'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answers', 'status', 'submittedAt', 'tabSwitches'])
@@ -152,7 +194,7 @@ service cloud.firestore {
         return get(/databases/$(database)/documents/checkins/$(request.resource.data.courseCode + '__' + request.resource.data.date)).data;
       }
       allow read: if isAdmin() || (isSignedIn() && isOwningStudent(resource.data.rollNumber));
-      allow create: if isSignedIn()
+      allow create: if featureOn('checkin') && isSignedIn()
         && id == request.resource.data.courseCode + '__' + request.resource.data.date + '__' + request.resource.data.rollNumber
         && isOwningStudent(request.resource.data.rollNumber)
         && request.resource.data.keys().hasOnly(['courseCode', 'date', 'rollNumber', 'code', 'at'])
@@ -169,7 +211,7 @@ service cloud.firestore {
     // online submission. The time is the server's, so "late" is honest.
     match /submissions/{id} {
       allow read: if isAdmin() || (isSignedIn() && isOwningStudent(resource.data.rollNumber));
-      allow create, update: if isSignedIn()
+      allow create, update: if featureOn('submissions') && isSignedIn()
         && id == request.resource.data.itemId + '__' + request.resource.data.rollNumber
         && isOwningStudent(request.resource.data.rollNumber)
         && request.resource.data.keys().hasOnly(['itemId', 'rollNumber', 'courseCode', 'url', 'note', 'submittedAt'])
@@ -185,7 +227,7 @@ service cloud.firestore {
     // Everyone signed in can read (students open course PDFs); only the
     // lecturer can upload or delete. Each piece must stay below 1 MB.
     match /fileChunks/{id} {
-      allow read: if isSignedIn();
+      allow read: if isMember();
       allow create, update: if isAdmin() && request.resource.data.data is bytes
         && request.resource.data.data.size() <= 921600;
       allow delete: if isAdmin();
@@ -199,12 +241,29 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // ---- App error log (v4.2): any signed-in user's app may add a short,
+    // fixed-shape error note (no personal data). Only the lecturer reads them.
+    match /errorLog/{id} {
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['at', 'atLocal', 'page', 'message', 'where', 'version', 'role', 'ua'])
+        && request.resource.data.at == request.time
+        && request.resource.data.atLocal is string && request.resource.data.atLocal.size() <= 40
+        && request.resource.data.page is string && request.resource.data.page.size() <= 80
+        && request.resource.data.message is string && request.resource.data.message.size() <= 300
+        && request.resource.data.where is string && request.resource.data.where.size() <= 200
+        && request.resource.data.version is string && request.resource.data.version.size() <= 20
+        && request.resource.data.role is string && request.resource.data.role.size() <= 20
+        && request.resource.data.ua is string && request.resource.data.ua.size() <= 160;
+      allow read, delete: if isAdmin();
+      allow update: if false;
+    }
+
     // ---- Leave requests (v4): a student asks for leave; the lecturer
     // approves or rejects. Students see only their own, and can withdraw
     // a request while it is still pending.
     match /leaveRequests/{id} {
       allow read: if isAdmin() || (isSignedIn() && resource.data.authUid == request.auth.uid);
-      allow create: if isSignedIn()
+      allow create: if featureOn('leave') && isSignedIn()
         && request.resource.data.keys().hasOnly(['rollNumber', 'studentName', 'authUid', 'courseCode', 'from', 'to', 'reason', 'status', 'createdAt'])
         && request.resource.data.authUid == request.auth.uid
         && isOwningStudent(request.resource.data.rollNumber)
@@ -218,6 +277,48 @@ service cloud.firestore {
         && request.resource.data.reason is string && request.resource.data.reason.size() > 2 && request.resource.data.reason.size() <= 600;
       allow update: if isAdmin();
       allow delete: if isAdmin() || (isSignedIn() && resource.data.authUid == request.auth.uid && resource.data.status == 'pending');
+    }
+
+    // ---- Course feedback (v5.0): anonymous surveys.
+    // The survey: the lecturer writes it, members read it.
+    match /feedbackSurveys/{id} {
+      allow read: if isMember();
+      allow write: if isAdmin();
+    }
+    // "This student has answered" — one per student per survey, named
+    // {surveyId}__{their login id}. It says WHO answered, never WHAT.
+    match /feedbackMarkers/{id} {
+      function survey(sid) { return get(/databases/$(database)/documents/feedbackSurveys/$(sid)).data; }
+      allow get: if isAdmin() || (isSignedIn() && id.split('__').size() == 2 && id.split('__')[1] == request.auth.uid);
+      allow list: if isAdmin();
+      allow create: if featureOn('feedback') && isMember()
+        && request.resource.data.keys().hasOnly(['surveyId', 'rollNumber', 'courseCode'])
+        && id == request.resource.data.surveyId + '__' + request.auth.uid
+        && isOwningStudent(request.resource.data.rollNumber)
+        && survey(request.resource.data.surveyId).status == 'open'
+        && request.resource.data.courseCode == survey(request.resource.data.surveyId).courseCode
+        && survey(request.resource.data.surveyId).courseCode in get(/databases/$(database)/documents/students/$(request.resource.data.rollNumber)).data.get('course', []);
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+    // The answers: no name, roll number or login id is stored. A response
+    // is accepted only together with the student's first marker (same
+    // save), so each student can answer once.
+    match /feedbackResponses/{id} {
+      allow create: if featureOn('feedback') && isMember()
+        && request.resource.data.keys().hasOnly(['surveyId', 'courseCode', 'answers'])
+        && request.resource.data.answers is map && request.resource.data.answers.size() <= 40
+        && get(/databases/$(database)/documents/feedbackSurveys/$(request.resource.data.surveyId)).data.status == 'open'
+        && request.resource.data.courseCode == get(/databases/$(database)/documents/feedbackSurveys/$(request.resource.data.surveyId)).data.courseCode
+        && !exists(/databases/$(database)/documents/feedbackMarkers/$(request.resource.data.surveyId + '__' + request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/feedbackMarkers/$(request.resource.data.surveyId + '__' + request.auth.uid));
+      allow read, delete: if isAdmin();
+      allow update: if false;
+    }
+
+    // ---- Question bank (v5.0): lecturer only — it holds the answers.
+    match /questionBank/{id} {
+      allow read, write: if isAdmin();
     }
 
     // ---- Anything else is locked.

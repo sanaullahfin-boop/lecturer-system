@@ -7,11 +7,12 @@
 // up so nothing is ever lost, even before the one-time upgrade.
 const BACKUP_COLLECTIONS = [
   'students', 'studentLogins', 'courses', 'attendanceSummary', 'coursePlans', 'gradeItems', 'gradeMarks',
-  'gradebookAdjustments', 'announcements', 'courseContent', 'ebooks', 'quizPapers', 'quizKeys', 'quizAttempts', 'submissions', 'checkins', 'checkinResponses', 'leaveRequests', 'auditLog', 'settings', 'attendance'
+  'gradebookAdjustments', 'announcements', 'courseContent', 'ebooks', 'quizPapers', 'quizKeys', 'quizAttempts', 'submissions', 'checkins', 'checkinResponses', 'leaveRequests', 'auditLog', 'members', 'settings', 'attendance',
+  'feedbackSurveys', 'feedbackResponses', 'feedbackMarkers', 'questionBank'
 ];
 // Reset All Data keeps your settings.
-// Reset keeps your settings and the change history; uploaded file pieces are removed too.
-const RESET_COLLECTIONS = BACKUP_COLLECTIONS.filter(c => c !== 'settings' && c !== 'auditLog');
+// Reset keeps your settings, the change history and the question bank; uploaded file pieces are removed too.
+const RESET_COLLECTIONS = BACKUP_COLLECTIONS.filter(c => c !== 'settings' && c !== 'auditLog' && c !== 'questionBank');
 
 /** Firestore binary (uploaded file pieces) ⇄ text, so the .json backup can carry files. */
 function bytesToB64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
@@ -99,9 +100,9 @@ const COLLECTION_HEADERS = {
   checkinResponses: ['_id', 'courseCode', 'date', 'rollNumber', 'code', 'at'],
   quizAttempts: ['_id', 'itemId', 'rollNumber', 'courseCode', 'status', 'startedAt', 'submittedAt', 'answers', 'tabSwitches', 'score', 'max', 'gradedAt'],
   settings: ['_id', 'institution', 'activeTerm', 'attendance', 'grading', 'whatsapp', 'plan', 'lists', 'quiz', 'migration', 'lastBackupAt'],
-  gradeItems: ['_id', 'type', 'courseCode', 'title', 'dueDate', 'totalMarks', 'countInGrade', 'allowSubmission', 'online', 'description', 'instructions', 'attachmentUrl', 'assignTo', 'createdAt'],
+  gradeItems: ['_id', 'type', 'category', 'courseCode', 'title', 'dueDate', 'totalMarks', 'countInGrade', 'allowSubmission', 'online', 'description', 'instructions', 'attachmentUrl', 'assignTo', 'createdAt'],
   gradeMarks: ['_id', 'itemId', 'type', 'courseCode', 'rollNumber', 'marksObtained', 'totalMarks', 'remarks', 'topic', 'status'],
-  gradebookAdjustments: ['_id', 'courseCode', 'rollNumber', 'bonusMarks', 'negativeMarks'],
+  gradebookAdjustments: ['_id', 'courseCode', 'rollNumber', 'bonusMarks', 'negativeMarks', 'overrides'],
   announcements: ['_id', 'title', 'body', 'target', 'postedAt', 'postedBy'],
   courseContent: ['_id', 'courseCode', 'category', 'fileName', 'url', 'addedAt'],
   ebooks: ['_id', 'title', 'author', 'subject', 'url', 'addedAt']
@@ -154,6 +155,7 @@ document.getElementById('btn-backup-excel').addEventListener('click', async () =
   msg.textContent = ''; msg.className = 'form-msg';
 
   try {
+    await loadXlsx();
     const wb = XLSX.utils.book_new();
     const counts = [];
 
@@ -197,7 +199,8 @@ document.getElementById('btn-backup-excel').addEventListener('click', async () =
   }
 });
 
-document.getElementById('btn-blank-template').addEventListener('click', () => {
+document.getElementById('btn-blank-template').addEventListener('click', async () => {
+  try { await loadXlsx(); } catch (e) { toast(e.message, 'error'); return; }
   const wb = XLSX.utils.book_new();
   for (const name of BACKUP_COLLECTIONS) {
     const headers = COLLECTION_HEADERS[name] || ['_id'];
@@ -229,6 +232,7 @@ document.getElementById('btn-restore').addEventListener('click', async () => {
 
   try {
     if (isExcel) {
+      await loadXlsx();
       const buf = await file.arrayBuffer();
       const wb = XLSX.read(buf);
       collections = {};
@@ -290,7 +294,9 @@ document.getElementById('btn-restore').addEventListener('click', async () => {
         const chunk = docs.slice(i, i + per);
         const batch = db.batch();
         chunk.forEach(({ id, data }) => {
-          batch.set(db.collection(collectionName).doc(id), unpackBinary(reviveTimestamps(data)), { merge: true });
+          const rec = unpackBinary(reviveTimestamps(data));
+          if (collectionName === 'students') delete rec.loginPassword;   // v4.4: passwords are never brought back
+          batch.set(db.collection(collectionName).doc(id), rec, { merge: true });
         });
         await batch.commit();
         done += chunk.length;

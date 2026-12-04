@@ -111,10 +111,7 @@ function renderOutput(out) {
   document.getElementById('report-output').classList.remove('hidden');
   document.getElementById('out-title').textContent = out.title;
   document.getElementById('out-sub').textContent = out.sub || '';
-  document.getElementById('out-print-head').innerHTML = `<div style="text-align:center;margin-bottom:10px;">
-    <div style="font-family:var(--font-display);font-size:18px;">${h(settings.institution.name || '')}</div>
-    <div>${h(settings.institution.department || '')}</div>
-    <div style="font-size:12px;">${h(settings.institution.teacher || '')} · Printed ${h(fmtDateLong(localToday()))}</div></div>`;
+  document.getElementById('out-print-head').innerHTML = out.ownHeader ? '' : brandHeaderHTML(settings, out.title, [settings.institution.teacher, out.sub].filter(Boolean).join(' · '));
   const body = document.getElementById('out-body');
   if (out.html) { body.innerHTML = out.html; }
   else {
@@ -126,6 +123,7 @@ function renderOutput(out) {
         : `<tr><td colspan="${t.columns.length}"><div class="empty-state">No data for these filters.</div></td></tr>`}</tbody>
       </table></div>`).join('');
   }
+  if (!out.ownHeader) body.insertAdjacentHTML('beforeend', `<div class="brand-print">${brandSignHTML(settings)}</div>`);
   document.getElementById('report-output').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
@@ -228,28 +226,29 @@ const GENERATORS = {
     const c = courses.find(x => x.id === flt.course);
     const data = await loadCourseGradeData(c.id);
     const roster = rosterForCourse(students, c.id, { includeInactive: flt.inactive });
-    const w = weightsFor(c, settings);
+    const cats = countedCategories(c, settings);
+    const full = courseFullTotal(c, settings);
     const res = computeGradebook({ course: c, roster, ...data, settings, from: flt.from, to: flt.to }).sort((a, b) => (b.total ?? -1) - (a.total ?? -1));
-    const rows = res.map((r, i) => ({
-      pos: i + 1, roll: r.roll, name: r.name, att: r.attPct ?? '',
-      quiz: round(r.comps.quiz, 1) ?? '', assignment: round(r.comps.assignment, 1) ?? '', presentation: round(r.comps.presentation, 1) ?? '',
-      task: round(r.comps.task, 1) ?? '', exam: round(r.comps.exam, 1) ?? '',
-      earned: r.possible ? `${r.earned} / ${r.possible}` : '', bonus: r.bonus || '', negative: r.negative || '',
-      total: r.total ?? '', grade: r.grade, gp: r.gp ?? '', result: r.total === null ? '' : r.passed ? 'Pass' : 'Fail',
-      _cls: r.total !== null && !r.passed ? 'row-warn' : ''
-    }));
-    const comp = k => w[k] > 0 ? [{ k, label: `${TYPE_LABEL[k]} % (${w[k]})`, cls: 'r' }] : [];
-    const totals = res.map(r => r.total).filter(t => t !== null);
+    const rows = res.map((r, i) => {
+      const row = { pos: i + 1, roll: r.roll, name: r.name, att: r.attPct ?? '' };
+      cats.forEach(cat => { row['c_' + cat.key] = r.compMarks[cat.key] ?? ''; });
+      return Object.assign(row, {
+        bonus: r.bonus || '', negative: r.negative || '', marks: r.totalMarks ?? '',
+        total: r.total ?? '', grade: r.grade, gp: r.gp ?? '', result: r.total === null ? '' : r.passed ? 'Pass' : 'Fail',
+        _cls: r.total !== null && !r.passed ? 'row-warn' : ''
+      });
+    });
+    const totals = res.map(r => r.totalMarks).filter(t => t !== null);
     return {
       title: 'Result Sheet', file: `result-sheet-${c.id}`,
-      sub: `${courseLabel(c)}${c.term ? ' · ' + c.term : ''} · ${rangeText(flt)} · ${roster.length} students` + (totals.length ? ` · class average ${round(totals.reduce((a, b) => a + b, 0) / totals.length, 1)}%` : ''),
+      sub: `${courseLabel(c)}${c.term ? ' · ' + c.term : ''} · ${rangeText(flt)} · ${roster.length} students · ${cats.map(x => `${x.label} ${x.weight}`).join(' + ')} = ${full} marks` + (totals.length ? ` · class average ${round(totals.reduce((a, b) => a + b, 0) / totals.length, 1)} / ${full}` : ''),
       tables: [{
         sheet: 'Result Sheet', columns: [
           { k: 'pos', label: '#', cls: 'c' }, { k: 'roll', label: 'Roll No.' }, { k: 'name', label: 'Name' },
-          ...(w.attendance > 0 ? [{ k: 'att', label: `Attendance % (${w.attendance})`, cls: 'r', cellCls: pctCell }] : []),
-          ...comp('quiz'), ...comp('assignment'), ...comp('presentation'), ...comp('task'), ...comp('exam'),
-          { k: 'earned', label: 'Earned / Possible', cls: 'r' }, { k: 'bonus', label: 'Bonus', cls: 'r' }, { k: 'negative', label: 'Neg.', cls: 'r' },
-          { k: 'total', label: 'Total %', cls: 'r' }, { k: 'grade', label: 'Grade', cls: 'c' }, { k: 'gp', label: 'GP', cls: 'c' }, { k: 'result', label: 'Result', cls: 'c' }
+          ...(cats.some(x => x.key === 'attendance') ? [{ k: 'att', label: 'Attendance %', cls: 'r', cellCls: pctCell }] : []),
+          ...cats.map(x => ({ k: 'c_' + x.key, label: `${x.label} (${x.weight})`, cls: 'r' })),
+          { k: 'bonus', label: 'Bonus', cls: 'r' }, { k: 'negative', label: 'Neg.', cls: 'r' },
+          { k: 'marks', label: `Total (${full})`, cls: 'r' }, { k: 'total', label: '%', cls: 'r' }, { k: 'grade', label: 'Grade', cls: 'c' }, { k: 'gp', label: 'GP', cls: 'c' }, { k: 'result', label: 'Result', cls: 'c' }
         ], rows
       }]
     };
@@ -337,7 +336,7 @@ const GENERATORS = {
         const lowAtt = r.attWarn, failing = r.total !== null && !r.passed;
         if (!lowAtt && !failing) return;
         const tpl = lowAtt ? settings.whatsapp.attendanceTemplate : settings.whatsapp.resultTemplate;
-        const msg = fillTemplate(tpl, { name: r.name, roll: r.roll, course: courseLabel(c), pct: r.attPct, threshold, total: r.total ?? '—', grade: r.grade, teacher: settings.institution.teacher });
+        const msg = fillTemplate(tpl, { name: r.name, roll: r.roll, course: courseLabel(c), pct: r.attPct, threshold, total: r.total ?? '—', marks: marksText(r), outOf: r.fullTotal, grade: r.grade, teacher: settings.institution.teacher });
         rows.push({
           roll: r.roll, name: r.name, phone: r.phone, course: c.id, att: r.attPct ?? '', total: r.total ?? '', grade: r.grade,
           reason: [lowAtt ? `Attendance below ${threshold}%` : '', failing ? `Below pass mark (${settings.grading.passMark}%)` : ''].filter(Boolean).join(' + '),
@@ -376,11 +375,7 @@ const GENERATORS = {
     const gpa = cr ? round(qp / cr, 2) : null;
     const inst = settings.institution;
     const html = `<div class="result-card">
-      <div class="rc-head">
-        <div><div style="font-family:var(--font-display);font-size:17px;color:var(--ink);">${h(inst.name || "Sanaullah's Classroom")}</div>
-          <div class="muted small">${h(inst.department || '')}</div></div>
-        <div style="text-align:right;"><h2>Result Card</h2><div class="muted small">${flt.term ? h(flt.term) + ' · ' : ''}${h(fmtDateLong(localToday()))}</div></div>
-      </div>
+      ${brandHeaderHTML(settings, 'Result Card', flt.term || '')}
       <div class="info-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:16px;font-size:13px;">
         <div><span class="muted">Name</span><br><b>${h(s.name || '')}</b></div>
         <div><span class="muted">Roll Number</span><br><b class="mono">${h(s.id)}</b></div>
@@ -388,26 +383,26 @@ const GENERATORS = {
         <div><span class="muted">Program / Semester</span><br><b>${h(s.program || '—')} / ${h(s.semester || '—')}${s.section ? ' (' + h(s.section) + ')' : ''}</b></div>
       </div>
       <table class="data-table compact">
-        <thead><tr><th>Code</th><th>Course</th><th class="c">Cr. Hrs</th><th class="r">Attendance</th><th class="r">Total %</th><th class="c">Grade</th><th class="c">GP</th><th class="c">Result</th></tr></thead>
+        <thead><tr><th>Code</th><th>Course</th><th class="c">Cr. Hrs</th><th class="r">Attendance</th><th class="r">Marks</th><th class="r">%</th><th class="c">Grade</th><th class="c">GP</th><th class="c">Result</th></tr></thead>
         <tbody>${rows.map(({ c, r }) => `<tr>
           <td class="mono">${h(c.id)}</td><td>${h(c.title || '')}</td><td class="c">${h(c.creditHours || '')}</td>
           <td class="r ${r.attWarn ? 'cell-A' : ''}">${fmtPct(r.attPct)}</td>
-          <td class="r"><b>${r.total === null ? '—' : r.total + '%'}</b></td><td class="c"><b>${h(r.grade)}</b></td>
+          <td class="r"><b>${h(marksText(r))}</b></td><td class="r">${r.total === null ? '—' : r.total + '%'}</td><td class="c"><b>${h(r.grade)}</b></td>
           <td class="c">${r.gp === null ? '—' : Number(r.gp).toFixed(2)}</td><td class="c">${r.total === null ? '—' : r.passed ? 'Pass' : '<span class="cell-A">Fail</span>'}</td></tr>`).join('')}</tbody>
       </table>
       <div class="gap-row" style="justify-content:flex-end;margin-top:14px;font-size:14px;">
         <span>Credit hours: <b>${cr}</b></span><span style="margin-left:18px;">GPA: <b style="font-size:17px;">${gpa === null ? '—' : gpa.toFixed(2)}</b></span>
       </div>
-      <p class="muted small" style="margin-top:12px;">Component breakdown — ${rows.map(({ c, r }) => `${h(c.id)}: ${['attendance', ...GRADE_TYPES].filter(k => k === 'attendance' ? r.attScore !== null : r.comps[k] !== null).map(k => `${TYPE_LABEL[k]} ${round(k === 'attendance' ? r.attScore : r.comps[k], 1)}%`).join(', ') || 'no marks yet'}`).join(' · ')}</p>
-      <div class="rc-sign"><div>${h(inst.teacher || '')}<br>Course Teacher</div><div>Head of Department</div></div>
+      <p class="muted small" style="margin-top:12px;">Marks breakdown — ${rows.map(({ c, r }) => `${h(c.id)}: ${countedCategories(c, settings).filter(k => r.compMarks[k.key] !== null && r.compMarks[k.key] !== undefined).map(k => `${h(k.label)} ${r.compMarks[k.key]}/${k.weight}`).join(', ') || 'no marks yet'}`).join(' · ')}</p>
+      ${brandSignHTML(settings)}
     </div>`;
     return {
-      title: `Result Card — ${s.name || s.id}`, file: `result-card-${s.id}`, sub: `${rows.length} course(s) · GPA ${gpa === null ? '—' : gpa.toFixed(2)}`, html,
+      ownHeader: true, title: `Result Card — ${s.name || s.id}`, file: `result-card-${s.id}`, sub: `${rows.length} course(s) · GPA ${gpa === null ? '—' : gpa.toFixed(2)}`, html,
       excel: {
         'Result Card': rows.map(({ c, r }) => ({
           'Roll Number': s.id, 'Name': s.name || '', 'Course Code': c.id, 'Course': c.title || '', 'Credit Hours': c.creditHours || '',
-          'Attendance %': r.attPct ?? '', 'Total %': r.total ?? '', 'Grade': r.grade, 'Grade Points': r.gp ?? '', 'Result': r.total === null ? '' : r.passed ? 'Pass' : 'Fail'
-        })).concat([{ 'Roll Number': '', 'Name': '', 'Course Code': '', 'Course': 'GPA', 'Credit Hours': cr, 'Attendance %': '', 'Total %': '', 'Grade': '', 'Grade Points': gpa ?? '', 'Result': '' }])
+          'Attendance %': r.attPct ?? '', 'Marks': r.totalMarks ?? '', 'Out of': r.fullTotal, 'Total %': r.total ?? '', 'Grade': r.grade, 'Grade Points': r.gp ?? '', 'Result': r.total === null ? '' : r.passed ? 'Pass' : 'Fail'
+        })).concat([{ 'Roll Number': '', 'Name': '', 'Course Code': '', 'Course': 'GPA', 'Credit Hours': cr, 'Attendance %': '', 'Marks': '', 'Out of': '', 'Total %': '', 'Grade': '', 'Grade Points': gpa ?? '', 'Result': '' }])
       }
     };
   },

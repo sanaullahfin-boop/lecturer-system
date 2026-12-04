@@ -5,13 +5,20 @@
 
 let settings, courses = [];
 const RULE_OPTIONS = [['present', 'Counts as present'], ['half', 'Counts as half'], ['absent', 'Counts as absent'], ['excluded', 'Not counted']];
-const W_KEYS = ['attendance', 'quiz', 'assignment', 'presentation', 'task', 'exam'];
+let catDraft = [];   // [{key, label, counted, weight, drop, builtin}]
 
 requireAdmin(async (user, adminData) => {
   setUserChip((adminData && adminData.name) || user.email);
   settings = await loadSettings(true);
   courses = (await loadCoursesAndStudents()).courses;
   fill(settings);
+  if (settings._loadFailed) {
+    setMsg('settings-msg', 'Your saved settings could not be loaded (no internet?). What you see are the defaults, and saving is switched off so they cannot replace your real settings. Reload this page when you are online.', 'error');
+    document.getElementById('btn-save-settings').disabled = true;
+    toast('Settings could not be loaded — saving is switched off until you reload online.', 'error');
+  }
+  renderMembers();
+  renderStoredPasswords();
   renderMigration();
   if (location.hash) setTimeout(() => { const el = document.querySelector(location.hash); if (el) el.scrollIntoView(); }, 50);
 });
@@ -21,6 +28,11 @@ function fill(s) {
   $('s-teacher').value = s.institution.teacher || '';
   $('s-department').value = s.institution.department || '';
   $('s-institution').value = s.institution.name || '';
+  $('s-designation').value = s.institution.designation || '';
+  $('s-signature2').value = s.institution.signature2 || '';
+  logoData = s.institution.logo || '';
+  showLogo();
+  renderFeatureSwitches(s);
   $('s-term').value = s.activeTerm || '';
   $('s-term-list').innerHTML = [...new Set(courses.map(c => c.term).filter(Boolean))].map(t => `<option value="${h(t)}">`).join('');
 
@@ -32,16 +44,15 @@ function fill(s) {
   renderBands(s.attendance.bands);
   toggleBands();
 
-  $('default-weights').innerHTML = W_KEYS.map(k => `<div class="field"><label>${TYPE_LABEL_PLURAL[k]}</label><input type="number" min="0" step="any" data-w="${k}" value="${s.grading.defaultWeights[k]}"></div>`).join('');
-  document.querySelectorAll('[data-w]').forEach(i => i.addEventListener('input', sumWeights));
-  sumWeights();
+  catDraft = gradeCategories(s).map(c => ({ ...c, weight: Number(s.grading.defaultWeights[c.key]) || 0, drop: Number((s.grading.dropLowest || {})[c.key]) || 0 }));
+  renderCats();
   $('s-missing').value = s.grading.missingComponent;
   $('s-blank').value = s.grading.blankMarks;
   $('s-aggregation').value = s.grading.aggregation;
+  $('s-gb-view').value = s.grading.gradebookView === 'percent' ? 'percent' : 'marks';
   $('s-pass').value = s.grading.passMark;
   $('s-decimals').value = String(s.grading.decimals);
   $('s-show-standing').value = String(!!s.grading.showStandingToStudents);
-  $('drop-lowest').innerHTML = GRADE_TYPES.map(t => `<div class="field"><label>${TYPE_LABEL_PLURAL[t]}</label><input type="number" min="0" max="10" data-drop="${t}" value="${s.grading.dropLowest[t] || 0}"></div>`).join('');
   renderScale(s.grading.scale);
 
   $('s-cc').value = s.whatsapp.countryCode;
@@ -65,11 +76,53 @@ function fill(s) {
   document.querySelectorAll('#s-days .chip-btn').forEach(b => b.addEventListener('click', () => b.classList.toggle('active')));
 }
 
+/* ---------- Grading categories editor (v5.1) ---------- */
+function renderCats() {
+  const body = document.getElementById('cat-body');
+  body.innerHTML = catDraft.map((c, i) => `<tr class="${c.counted ? '' : 'off'}" data-i="${i}">
+    <td class="c"><input type="checkbox" class="ct-on" ${c.counted ? 'checked' : ''} aria-label="Count ${h(c.label)} in the total"></td>
+    <td><input type="text" class="ct-label" value="${h(c.label)}" maxlength="40" aria-label="Category name"></td>
+    <td class="r"><input type="number" class="ct-w" min="0" step="any" value="${c.weight}" aria-label="${h(c.label)} marks" style="max-width:90px;"></td>
+    <td class="r">${c.key === 'attendance' ? '<span class="muted small">—</span>' : `<input type="number" class="ct-drop" min="0" max="10" step="1" value="${c.drop}" aria-label="${h(c.label)}: drop lowest" style="max-width:70px;">`}</td>
+    <td><button type="button" class="icon-btn ct-up" ${i === 0 ? 'disabled' : ''} title="Move up" aria-label="Move up">↑</button><button type="button" class="icon-btn ct-down" ${i === catDraft.length - 1 ? 'disabled' : ''} title="Move down" aria-label="Move down">↓</button></td>
+    <td>${c.builtin ? '<span class="muted small" title="Built-in categories can be switched off or set to 0, not deleted">built-in</span>' : '<button type="button" class="icon-btn danger ct-del">Delete</button>'}</td>
+  </tr>`).join('');
+  body.querySelectorAll('tr').forEach(tr => {
+    const i = Number(tr.dataset.i), c = catDraft[i];
+    tr.querySelector('.ct-on').addEventListener('change', e => { c.counted = e.target.checked; tr.classList.toggle('off', !c.counted); sumWeights(); });
+    tr.querySelector('.ct-label').addEventListener('input', e => { c.label = e.target.value; });
+    tr.querySelector('.ct-w').addEventListener('input', e => { c.weight = Number(e.target.value); sumWeights(); });
+    const d = tr.querySelector('.ct-drop'); if (d) d.addEventListener('input', e => { c.drop = Math.max(0, Math.floor(Number(e.target.value) || 0)); });
+    tr.querySelector('.ct-up').addEventListener('click', () => { catDraft.splice(i - 1, 0, catDraft.splice(i, 1)[0]); renderCats(); });
+    tr.querySelector('.ct-down').addEventListener('click', () => { catDraft.splice(i + 1, 0, catDraft.splice(i, 1)[0]); renderCats(); });
+    const del = tr.querySelector('.ct-del');
+    if (del) del.addEventListener('click', () => {
+      if (!confirm(`Delete the category "${c.label}"?\n\nAssessments that count in it go back to counting in their own type (Quizzes, Assignments…). Tip: unticking "Count" keeps it listed but out of the total.`)) return;
+      catDraft.splice(i, 1); renderCats();
+    });
+  });
+  sumWeights();
+}
+document.getElementById('btn-add-cat').addEventListener('click', () => {
+  catDraft.push({ key: 'c_' + Math.random().toString(36).slice(2, 8), label: 'New category', counted: true, weight: 0, drop: 0, builtin: false });
+  renderCats();
+  const inputs = document.querySelectorAll('#cat-body .ct-label'); const last = inputs[inputs.length - 1];
+  if (last) { last.focus(); last.select(); }
+});
 function sumWeights() {
-  const sum = round([...document.querySelectorAll('[data-w]')].reduce((a, i) => a + (Number(i.value) || 0), 0), 2);
+  const sum = round(catDraft.filter(c => c.counted).reduce((a, c) => a + (Number(c.weight) > 0 ? Number(c.weight) : 0), 0), 2);
   const el = document.getElementById('dw-sum');
-  el.textContent = sum; el.style.color = sum === 100 ? 'var(--success)' : 'var(--danger)';
+  el.textContent = sum; el.style.color = sum > 0 ? 'var(--success)' : 'var(--danger)';
   return sum;
+}
+function validateCats() {
+  if (catDraft.some(c => !String(c.label).trim())) return 'Every grading category needs a name.';
+  if (catDraft.some(c => !(Number(c.weight) >= 0) || isNaN(Number(c.weight)))) return 'Category marks must be 0 or more.';
+  const names = catDraft.map(c => String(c.label).trim().toLowerCase());
+  const dup = names.find((n, i) => names.indexOf(n) !== i);
+  if (dup) return `Two grading categories are called "${dup}" — please give each a different name.`;
+  if (!(sumWeights() > 0)) return 'At least one counted category needs marks above 0.';
+  return '';
 }
 
 /* ---------- Attendance options editor ---------- */
@@ -79,10 +132,10 @@ const BUILT_IN = ['present', 'absent', 'leave', 'late', 'excused'];
 function renderStatuses() {
   document.getElementById('status-body').innerHTML = statusDraft.map((x, i) => `<tr class="${x.enabled === false ? 'off' : ''}" data-i="${i}">
     <td><input type="checkbox" class="st-on" ${x.enabled !== false ? 'checked' : ''} title="Show this option when marking"></td>
-    <td><input type="text" class="st-label" value="${h(x.label)}" maxlength="24"></td>
-    <td><input type="text" class="st-code code" value="${h(x.code)}" maxlength="4"></td>
-    <td><select class="st-rule">${RULE_OPTIONS.map(([v, l]) => `<option value="${v}"${x.rule === v ? ' selected' : ''}>${l}</option>`).join('')}</select></td>
-    <td><span class="swatch ${h(x.color)}"></span> <select class="st-color">${Object.entries(STATUS_COLORS).map(([v, l]) => `<option value="${v}"${x.color === v ? ' selected' : ''}>${l}</option>`).join('')}</select></td>
+    <td><input type="text" class="st-label" aria-label="Option name" value="${h(x.label)}" maxlength="24"></td>
+    <td><input type="text" class="st-code code" aria-label="Excel code" value="${h(x.code)}" maxlength="4"></td>
+    <td><select class="st-rule" aria-label="Counts as">${RULE_OPTIONS.map(([v, l]) => `<option value="${v}"${x.rule === v ? ' selected' : ''}>${l}</option>`).join('')}</select></td>
+    <td><span class="swatch ${h(x.color)}"></span> <select class="st-color" aria-label="Colour">${Object.entries(STATUS_COLORS).map(([v, l]) => `<option value="${v}"${x.color === v ? ' selected' : ''}>${l}</option>`).join('')}</select></td>
     <td class="c"><input type="radio" name="st-default" class="st-default" ${x.key === defaultStatus ? 'checked' : ''} title="Pre-selected when you open a class"></td>
     <td><button type="button" class="icon-btn st-up" ${i === 0 ? 'disabled' : ''} title="Move up">↑</button><button type="button" class="icon-btn st-down" ${i === statusDraft.length - 1 ? 'disabled' : ''} title="Move down">↓</button></td>
     <td>${BUILT_IN.includes(x.key) ? '<span class="muted small" title="Built-in options can be switched off but not deleted">built-in</span>' : '<button type="button" class="icon-btn danger st-del">Delete</button>'}</td>
@@ -129,26 +182,26 @@ function validateStatuses() {
 /* ---------- Bands ---------- */
 function renderBands(bands) {
   document.getElementById('bands-body').innerHTML = [...bands].sort((a, b) => b.min - a.min).map(b => `<tr>
-    <td><input type="number" class="band-min" min="0" max="100" value="${b.min}"></td>
-    <td><input type="number" class="band-score" min="0" max="100" value="${b.score}"></td>
+    <td><input type="number" class="band-min" aria-label="Minimum attendance %" min="0" max="100" value="${b.min}"></td>
+    <td><input type="number" class="band-score" aria-label="Score %" min="0" max="100" value="${b.score}"></td>
     <td><button type="button" class="icon-btn danger" onclick="this.closest('tr').remove()">Remove</button></td></tr>`).join('');
 }
 function toggleBands() { document.getElementById('bands-wrap').classList.toggle('hidden', document.getElementById('s-att-scoring').value !== 'bands'); }
 document.getElementById('s-att-scoring').addEventListener('change', toggleBands);
 document.getElementById('btn-add-band').addEventListener('click', () => {
-  document.getElementById('bands-body').insertAdjacentHTML('beforeend', `<tr><td><input type="number" class="band-min" min="0" max="100" value="0"></td><td><input type="number" class="band-score" min="0" max="100" value="0"></td><td><button type="button" class="icon-btn danger" onclick="this.closest('tr').remove()">Remove</button></td></tr>`);
+  document.getElementById('bands-body').insertAdjacentHTML('beforeend', `<tr><td><input type="number" class="band-min" aria-label="Minimum attendance %" min="0" max="100" value="0"></td><td><input type="number" class="band-score" aria-label="Score %" min="0" max="100" value="0"></td><td><button type="button" class="icon-btn danger" onclick="this.closest('tr').remove()">Remove</button></td></tr>`);
 });
 
 /* ---------- Scale ---------- */
 function renderScale(scale) {
   document.getElementById('scale-body').innerHTML = [...scale].sort((a, b) => b.min - a.min).map(r => `<tr>
-    <td><input type="number" class="sc-min" min="0" max="100" step="any" value="${r.min}"></td>
-    <td><input type="text" class="sc-grade" value="${h(r.grade)}" style="width:70px;"></td>
-    <td><input type="number" class="sc-gp" min="0" max="5" step="0.01" value="${r.gp}"></td>
+    <td><input type="number" class="sc-min" aria-label="Minimum %" min="0" max="100" step="any" value="${r.min}"></td>
+    <td><input type="text" class="sc-grade" aria-label="Grade" value="${h(r.grade)}" style="width:70px;"></td>
+    <td><input type="number" class="sc-gp" aria-label="Grade points" min="0" max="5" step="0.01" value="${r.gp}"></td>
     <td><button type="button" class="icon-btn danger" onclick="this.closest('tr').remove()">Remove</button></td></tr>`).join('');
 }
 document.getElementById('btn-add-grade').addEventListener('click', () => {
-  document.getElementById('scale-body').insertAdjacentHTML('beforeend', `<tr><td><input type="number" class="sc-min" min="0" max="100" step="any" value=""></td><td><input type="text" class="sc-grade" style="width:70px;"></td><td><input type="number" class="sc-gp" min="0" max="5" step="0.01" value="0"></td><td><button type="button" class="icon-btn danger" onclick="this.closest('tr').remove()">Remove</button></td></tr>`);
+  document.getElementById('scale-body').insertAdjacentHTML('beforeend', `<tr><td><input type="number" class="sc-min" aria-label="Minimum %" min="0" max="100" step="any" value=""></td><td><input type="text" class="sc-grade" aria-label="Grade" style="width:70px;"></td><td><input type="number" class="sc-gp" aria-label="Grade points" min="0" max="5" step="0.01" value="0"></td><td><button type="button" class="icon-btn danger" onclick="this.closest('tr').remove()">Remove</button></td></tr>`);
 });
 
 /* ---------- Save ---------- */
@@ -158,20 +211,22 @@ function collect() {
   const lines = id => $(id).value.split('\n').map(x => x.trim()).filter(Boolean);
   const bands = [...document.querySelectorAll('#bands-body tr')].map(tr => ({ min: Number(tr.querySelector('.band-min').value), score: Number(tr.querySelector('.band-score').value) }))
     .filter(b => !isNaN(b.min) && !isNaN(b.score));
-  const defaultWeights = {};
-  document.querySelectorAll('[data-w]').forEach(i => { defaultWeights[i.dataset.w] = Number(i.value) || 0; });
-  const dropLowest = {};
-  document.querySelectorAll('[data-drop]').forEach(i => { dropLowest[i.dataset.drop] = Math.max(0, Number(i.value) || 0); });
+  const defaultWeights = {}, dropLowest = {};
+  catDraft.forEach(c => { defaultWeights[c.key] = Number(c.weight) || 0; if (c.key !== 'attendance') dropLowest[c.key] = c.drop || 0; });
+  const categories = catDraft.map(c => ({ key: c.key, label: String(c.label).trim(), counted: !!c.counted }));
   const scale = [...document.querySelectorAll('#scale-body tr')].map(tr => ({
     min: Number(tr.querySelector('.sc-min').value), grade: tr.querySelector('.sc-grade').value.trim(), gp: Number(tr.querySelector('.sc-gp').value) || 0
   })).filter(r => r.grade && tr_ok(r.min)).sort((a, b) => b.min - a.min);
   return {
-    institution: { teacher: $('s-teacher').value.trim(), department: $('s-department').value.trim(), name: $('s-institution').value.trim() },
+    institution: { teacher: $('s-teacher').value.trim(), department: $('s-department').value.trim(), name: $('s-institution').value.trim(),
+      designation: $('s-designation').value.trim(), signature2: $('s-signature2').value.trim(), logo: logoData },
     activeTerm: $('s-term').value.trim(),
+    features: Object.fromEntries(FEATURES.map(([k]) => [k, !!(document.getElementById('ft-' + k) || { checked: true }).checked])),
     attendance: { statuses: statusDraft.map(x => ({ key: x.key, label: String(x.label).trim(), code: String(x.code).trim(), rule: x.rule, color: x.color, enabled: x.enabled !== false })),
       defaultStatus, statusRules: firebase.firestore.FieldValue.delete(), warningThreshold: Number($('s-threshold').value) || 0, scoring: $('s-att-scoring').value, bands },
     grading: {
-      defaultWeights, missingComponent: $('s-missing').value, blankMarks: $('s-blank').value, aggregation: $('s-aggregation').value,
+      categories, defaultWeights, missingComponent: $('s-missing').value, blankMarks: $('s-blank').value, aggregation: $('s-aggregation').value,
+      gradebookView: $('s-gb-view').value,
       dropLowest, passMark: Number($('s-pass').value) || 0, decimals: Number($('s-decimals').value),
       showStandingToStudents: $('s-show-standing').value === 'true', scale
     },
@@ -194,15 +249,17 @@ document.getElementById('btn-save-settings').addEventListener('click', async () 
   const stErr = validateStatuses();
   if (stErr) { setMsg('settings-msg', stErr, 'error'); document.getElementById('attendance').scrollIntoView(); return; }
   if (!s.lists.examNames.length || !s.lists.fileCategories.length || !s.lists.presentationStatuses.length) { setMsg('settings-msg', 'Each list needs at least one line.', 'error'); return; }
-  if (sumWeights() !== 100) { setMsg('settings-msg', 'Default weights must add up to 100.', 'error'); return; }
+  const catErr = validateCats();
+  if (catErr) { setMsg('settings-msg', catErr, 'error'); document.getElementById('grading').scrollIntoView(); return; }
   if (!s.grading.scale.length) { setMsg('settings-msg', 'The grading scale needs at least one grade.', 'error'); return; }
   if (!s.grading.scale.some(r => r.min === 0)) { setMsg('settings-msg', 'Add a grade starting at 0% (usually F) so every score gets a grade.', 'error'); return; }
   if (s.attendance.scoring === 'bands' && !s.attendance.bands.some(b => b.min === 0)) s.attendance.bands.push({ min: 0, score: 0 });
   const btn = document.getElementById('btn-save-settings');
   btn.disabled = true; btn.textContent = 'Saving…';
   try {
+    const switched = FEATURES.filter(([k]) => featureOn(settings, k) !== s.features[k]).map(([k, label]) => `${label}: ${s.features[k] ? 'ON' : 'OFF'}`);
     settings = await saveSettings(s);
-    logChange('Settings saved', 'Rules updated on the Settings page');
+    logChange('Settings saved', switched.length ? 'Switched ' + switched.join(' · ') : 'Rules updated on the Settings page', switched);
     setMsg('settings-msg', 'Saved. Every page now uses these rules.', 'info');
     toast('Settings saved.', 'ok');
   } catch (e) { setMsg('settings-msg', 'Could not save: ' + e.message, 'error'); }
@@ -216,15 +273,97 @@ document.getElementById('btn-reset-defaults').addEventListener('click', () => {
 });
 
 document.getElementById('btn-apply-weights-all').addEventListener('click', async () => {
-  if (sumWeights() !== 100) { toast('Default weights must add up to 100 first.', 'error'); return; }
-  if (!confirm(`Use these default weights for all ${courses.length} courses? Any course-specific weightage will be removed.`)) return;
+  const catErr = validateCats();
+  if (catErr) { toast(catErr, 'error'); return; }
+  if (!confirm(`Use these category marks for all ${courses.length} courses? Any course-specific marks will be removed.`)) return;
   try {
     const s = collect();
-    settings = await saveSettings({ grading: { defaultWeights: s.grading.defaultWeights } });
+    settings = await saveSettings({ grading: { categories: s.grading.categories, defaultWeights: s.grading.defaultWeights, dropLowest: s.grading.dropLowest } });
     await writeInBatches(courses.filter(c => c.gradeWeights).map(c => b => b.update(db.collection('courses').doc(c.id), { gradeWeights: firebase.firestore.FieldValue.delete() })));
-    toast('All courses now use the default weights.', 'ok');
+    logChange('Grading marks applied to all courses', s.grading.categories.filter(c => c.counted).map(c => `${c.label} ${s.grading.defaultWeights[c.key]}`).join(' · '));
+    toast('All courses now use these marks.', 'ok');
   } catch (e) { toast('Could not apply: ' + e.message, 'error'); }
 });
+
+/* ---------- Maintenance: members list (v4.3) ---------- */
+
+async function renderMembers() {
+  const box = document.getElementById('members-box');
+  const on = await membersActive();
+  box.innerHTML = `
+    <p class="help" style="margin-top:0;"><b>Members only (security).</b> Anyone on the internet can create a login in a Firebase project, because the web key in your app is public (that is normal). With the members list switched on, only you and your students can see courses, plans, files and announcements; anyone else sees nothing.</p>
+    <div class="banner ${on ? 'ok' : 'danger'}"><span>${on ? 'Members list is <b>on</b>. New students are added automatically when you create them.' : 'Members list is <b>off</b> — click Activate to protect your app (takes a few seconds, safe to repeat).'}</span></div>
+    <div class="gap-row">
+      <button class="btn btn-primary-sm" id="btn-members">${on ? 'Re-check members list' : 'Activate members list'}</button>
+      ${on ? '<button class="btn btn-outline" id="btn-members-off" title="Only if students suddenly cannot see their courses">Switch off (emergency)</button>' : ''}
+    </div>
+    <div class="form-msg" id="members-msg"></div>`;
+  document.getElementById('btn-members').addEventListener('click', activateMembers);
+  const off = document.getElementById('btn-members-off');
+  if (off) off.addEventListener('click', async () => {
+    if (!confirm('Switch the members list off? Anyone with a login could read course data again. Use this only if students cannot see their courses, and tell your developer.')) return;
+    await db.collection('settings').doc('membersActive').delete();
+    logChange('Members list switched off', '');
+    renderMembers();
+  });
+}
+
+async function activateMembers() {
+  const btn = document.getElementById('btn-members');
+  btn.disabled = true; btn.textContent = 'Working…';
+  try {
+    const r = await syncMembers();
+    await db.collection('settings').doc('membersActive').set({ at: new Date().toISOString(), by: auth.currentUser.email || '' });
+    logChange('Members list activated', `${r.students} student logins · ${r.added} added · ${r.removed} removed`);
+    await renderMembers();
+    setMsg('members-msg', `Done: ${r.students} student login${r.students === 1 ? '' : 's'} on the list${r.added ? ` (${r.added} added)` : ''}${r.removed ? `, ${r.removed} old removed` : ''}. Strangers are now blocked.`, 'info');
+  } catch (e) {
+    setMsg('members-msg', 'Could not activate: ' + e.message + (e.code === 'permission-denied' ? ' — publish the v4.3 security rules first.' : ''), 'error');
+    btn.disabled = false; btn.textContent = 'Activate members list';
+  }
+}
+
+/* ---------- Maintenance: remove stored passwords (v4.4) ---------- */
+
+async function renderStoredPasswords() {
+  const box = document.getElementById('pw-box');
+  let stored = [];
+  try { stored = (await db.collection('students').get()).docs.filter(d => d.data().loginPassword).map(d => ({ id: d.id, ...d.data() })); }
+  catch (e) { box.innerHTML = ''; return; }
+  if (!stored.length) {
+    box.innerHTML = `<p class="help" style="margin-top:0;"><b>Private passwords.</b> No student passwords are stored in the app. Students choose their own; if one forgets, open them on the Students page → Edit → <i>Give a new temporary password</i>.</p>`;
+    return;
+  }
+  box.innerHTML = `
+    <p class="help" style="margin-top:0;"><b>Private passwords.</b> <b>${stored.length}</b> student password${stored.length === 1 ? ' is' : 's are'} still stored in readable form (from older versions). Removing them makes backups and exports safe, and nobody — not even you — can see a student's password afterwards. Students keep signing in exactly as now.</p>
+    <label class="check-row"><input type="checkbox" id="pw-force" checked> Ask these students to choose a new password at their next sign-in (recommended — you have known their passwords)</label>
+    <div class="gap-row" style="margin-top:10px;">
+      <button class="btn btn-outline" id="btn-pw-copy" title="An Excel file of the current passwords, e.g. for students who have not signed in yet">Download a private copy first (optional)</button>
+      <button class="btn btn-primary-sm" id="btn-pw-remove">Remove stored passwords</button>
+    </div>
+    <div class="form-msg" id="pw-box-msg"></div>`;
+  document.getElementById('btn-pw-copy').addEventListener('click', () => {
+    downloadWorkbook({ Passwords: stored.map(s => ({ 'Roll Number': s.id, Name: s.name || '', Password: s.loginPassword })) }, `student-passwords-PRIVATE-${localToday()}.xlsx`);
+    logChange('Student passwords exported', `${stored.length} students (before removal)`);
+  });
+  document.getElementById('btn-pw-remove').addEventListener('click', async () => {
+    const force = document.getElementById('pw-force').checked;
+    if (!confirm(`Remove ${stored.length} stored password${stored.length === 1 ? '' : 's'}? This cannot be undone. Forgotten passwords are then solved with "Give a new temporary password".`)) return;
+    const btn = document.getElementById('btn-pw-remove');
+    btn.disabled = true; btn.textContent = 'Removing…';
+    try {
+      await writeInBatches(stored.map(s => b => b.update(db.collection('students').doc(s.id), force
+        ? { loginPassword: firebase.firestore.FieldValue.delete(), mustChangePassword: true }
+        : { loginPassword: firebase.firestore.FieldValue.delete() })));
+      logChange('Stored passwords removed', `${stored.length} students${force ? ' · asked to choose new passwords' : ''}`);
+      await renderStoredPasswords();
+      toast(`Done: ${stored.length} stored password${stored.length === 1 ? '' : 's'} removed.`, 'info');
+    } catch (e) {
+      setMsg('pw-box-msg', 'Could not remove: ' + e.message, 'error');
+      btn.disabled = false; btn.textContent = 'Remove stored passwords';
+    }
+  });
+}
 
 /* ---------- Maintenance: one-time attendance upgrade ---------- */
 
@@ -294,3 +433,61 @@ async function deleteLegacy() {
     renderMigration();
   } catch (e) { setMsg('migrate-msg', 'Could not finish: ' + e.message + ' — click again to continue.', 'error'); }
 }
+
+
+/* ---------- University logo for printouts (v5.0) ---------- */
+let logoData = '';
+function showLogo() {
+  const box = document.getElementById('s-logo-preview');
+  box.innerHTML = logoData ? `<img src="${logoData}" alt="University logo">` : '<span class="muted small">No logo</span>';
+  document.getElementById('s-logo-remove').classList.toggle('hidden', !logoData);
+}
+/** Shrinks an image file to at most 320×320 and returns a small data URL (kept inside Settings). */
+function shrinkImage(file) {
+  return new Promise((resolve, reject) => {
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { reject(new Error('Choose a PNG or JPG picture.')); return; }
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 320 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      let out = c.toDataURL('image/png');
+      if (out.length > 180000) out = c.toDataURL('image/jpeg', 0.85);
+      if (out.length > 250000) { reject(new Error('This picture is too detailed — try a simpler logo file.')); return; }
+      resolve(out);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('This file could not be read as a picture.')); };
+    img.src = url;
+  });
+}
+document.getElementById('s-logo-file').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try { logoData = await shrinkImage(f); showLogo(); toast('Logo ready — click Save Settings to keep it.', 'info'); }
+  catch (err) { toast(err.message, 'error'); }
+});
+document.getElementById('s-logo-remove').addEventListener('click', () => { logoData = ''; showLogo(); toast('Logo removed — click Save Settings.', 'info'); });
+
+
+/* ---------- Features & Control (v5.0) ---------- */
+function renderFeatureSwitches(s) {
+  const box = document.getElementById('feature-switches');
+  box.innerHTML = FEATURES.map(([k, label, help]) => `
+    <label class="switch-row${k === 'studentPortal' ? ' switch-main' : ''}">
+      <input type="checkbox" id="ft-${k}" ${featureOn(s, k) ? 'checked' : ''} role="switch">
+      <span class="switch" aria-hidden="true"></span>
+      <span><b>${h(label)}</b><br><span class="muted small">${h(help)}</span></span>
+    </label>`).join('');
+  box.querySelectorAll('input').forEach(i => i.addEventListener('change', () => {
+    i.closest('.switch-row').classList.toggle('is-off', !i.checked);
+    toast('Remember to click Save Settings.', 'info', 2200);
+  }));
+  box.querySelectorAll('input').forEach(i => i.closest('.switch-row').classList.toggle('is-off', !i.checked));
+}
+document.getElementById('features-all-on').addEventListener('click', () => {
+  document.querySelectorAll('#feature-switches input').forEach(i => { i.checked = true; i.closest('.switch-row').classList.remove('is-off'); });
+  toast('All on — click Save Settings.', 'info');
+});

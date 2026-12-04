@@ -62,7 +62,7 @@ function render(s, myCourses, att, standing, plans, marks, itemsById, settings) 
     const plan = plans[c.id];
     const ps = plan ? planStats(plan) : null;
     const attMsg = fillTemplate(settings.whatsapp.attendanceTemplate, { name: s.name, roll: s.id, course: `${c.id} ${c.title || ''}`.trim(), pct: st.pct, threshold, teacher: settings.institution.teacher });
-    const resMsg = row ? fillTemplate(settings.whatsapp.resultTemplate, { name: s.name, roll: s.id, course: `${c.id} ${c.title || ''}`.trim(), total: row.total ?? '—', grade: row.grade, teacher: settings.institution.teacher }) : '';
+    const resMsg = row ? fillTemplate(settings.whatsapp.resultTemplate, { name: s.name, roll: s.id, course: `${c.id} ${c.title || ''}`.trim(), total: row.total ?? '—', marks: marksText(row), outOf: row.fullTotal, grade: row.grade, teacher: settings.institution.teacher }) : '';
     const warn = st.pct !== null && st.pct < threshold;
     return `<div class="panel">
       <div class="gap-row" style="justify-content:space-between;margin-bottom:10px;">
@@ -76,11 +76,11 @@ function render(s, myCourses, att, standing, plans, marks, itemsById, settings) 
       <div class="plan-stats">
         <div class="plan-stat"><div class="k">Attendance</div><div class="v ${warn ? 'cell-A' : ''}">${fmtPct(st.pct)} <small>${st.attended}/${st.counted}</small></div>
           <div class="muted small">${h(attCountsText(st, settings))}</div></div>
-        <div class="plan-stat"><div class="k">Current total</div><div class="v">${row && row.total !== null ? row.total + '%' : '—'} <small>${row ? h(row.grade) : ''}</small></div>
-          <div class="muted small">${row && row.possible ? `${row.earned} of ${row.possible} marks assessed so far` : 'No marks yet'}</div></div>
+        <div class="plan-stat"><div class="k">Current total</div><div class="v">${row && row.total !== null ? h(marksText(row)) : '—'} <small>${row ? h(row.grade) : ''}</small></div>
+          <div class="muted small">${row && row.total !== null ? `${row.total}%` + (settings.grading.missingComponent !== 'zero' && row.possible ? ` · ${row.earned} of ${row.possible} marks assessed so far` : '') : 'No marks yet'}</div></div>
         <div class="plan-stat"><div class="k">Course covered</div><div class="v">${ps ? ps.pct + '%' : '—'}</div>
           <div class="muted small">${ps ? `${ps.covered}/${ps.total} lectures` : 'No plan'}</div></div>
-        <div class="plan-stat"><div class="k">Components</div><div class="muted small" style="margin-top:4px;line-height:1.6;">${row ? GRADE_TYPES.filter(t => row.comps[t] !== null).map(t => `${TYPE_LABEL[t]} ${round(row.comps[t], 1)}%`).join('<br>') || '—' : '—'}</div></div>
+        <div class="plan-stat"><div class="k">Components</div><div class="muted small" style="margin-top:4px;line-height:1.6;">${row ? countedCategories(c, settings).filter(k => row.compMarks[k.key] !== null && row.compMarks[k.key] !== undefined).map(k => `${h(k.label)} ${row.compMarks[k.key]}/${k.weight}${row.overridden[k.key] ? ' ✎' : ''}`).join('<br>') || '—' : '—'}</div></div>
       </div>
     </div>`;
   }).join('') || '<div class="empty-state">Not enrolled in any course yet.</div>';

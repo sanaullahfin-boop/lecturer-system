@@ -77,7 +77,7 @@ function GradeItems(cfg) {
         <td class="mono">${h(it.dueDate ? fmtDate(it.dueDate) : '—')}</td>
         <td class="r num">${it.totalMarks ?? '—'}</td>
         <td>${!it.assignTo || it.assignTo === 'all' ? 'Entire class' : `${it.assignTo.length} student(s)`}</td>
-        <td>${it.allowSubmission ? '<span class="chip ok" title="Students submit online">Online submission</span> ' : ''}${!graded ? '<span class="chip">Not graded</span>' : it.countInGrade === false ? '<span class="chip">Not counted</span>' : '<span class="chip ok">Counted</span>'}</td>
+        <td>${it.allowSubmission ? '<span class="chip ok" title="Students submit online">Online submission</span> ' : ''}${!graded ? '<span class="chip">Not graded</span>' : it.countInGrade === false ? '<span class="chip">Not counted</span>' : `<span class="chip ok">Counted${it.category && it.category !== it.type ? ' · ' + h(categoryLabel(ctx.settings, it.category)) : ''}</span>`}</td>
         <td><div class="row-actions">
           ${graded || isPres() ? `<button class="icon-btn" onclick="giOpenMarks('${jsArg(it.id)}')">${isPres() ? 'Topics &amp; Marks' : 'Marks'}</button>` : ''}
           ${activeType === 'quiz' ? `<a class="icon-btn" href="quiz-builder.html?item=${encodeURIComponent(it.id)}">${it.online && it.online.enabled ? 'Online quiz' : 'Make online'}</a>` : ''}
@@ -102,11 +102,20 @@ function GradeItems(cfg) {
     $('gi-picker').classList.toggle('hidden', mode !== 'selected');
   }
 
+  /** v5.1: "Counts in" — the grading category this assessment adds marks to. */
+  function fillCategories(selected) {
+    const cats = gradeCategories(ctx.settings).filter(c => c.key !== 'attendance');
+    const own = cats.find(c => c.key === activeType);
+    $('gi-category').innerHTML = `<option value="">${h(own ? own.label : (TYPE_LABEL_PLURAL[activeType] || activeType))} (its own type)</option>` +
+      cats.filter(c => c.key !== activeType).map(c => `<option value="${h(c.key)}">${h(c.label)}${c.counted ? '' : ' — not counted'}</option>`).join('');
+    $('gi-category').value = selected && cats.some(c => c.key === selected) ? selected : '';
+  }
   function openNew() {
     $('gi-modal-title').textContent = 'New ' + typeCfg().label;
     $('gi-form').reset();
     $('gi-id').value = '';
     $('gi-count').checked = true;
+    fillCategories('');
     const f = $('gi-filter-course').value;
     if (f) $('gi-course').value = f;
     setMode('all');
@@ -128,10 +137,12 @@ function GradeItems(cfg) {
     $('gi-course').value = it.courseCode || '';
     $('gi-due').value = it.dueDate || '';
     $('gi-total').value = it.totalMarks ?? '';
+    $('gi-rubric').value = (it.rubric || []).map(c => `${c.name} | ${c.max}`).join('\n');
     $('gi-desc').value = it.description || '';
     $('gi-instructions').value = it.instructions || '';
     $('gi-attachment').value = it.attachmentUrl || '';
     $('gi-count').checked = it.countInGrade !== false;
+    fillCategories(it.category && it.category !== it.type ? it.category : '');
     $('gi-allow-sub').checked = !!it.allowSubmission;
     const mode = (!it.assignTo || it.assignTo === 'all') ? 'all' : 'selected';
     setMode(mode);
@@ -155,6 +166,8 @@ function GradeItems(cfg) {
       countInGrade: $('gi-count').checked,
       assignTo
     };
+    const catSel = $('gi-category').value;
+    if (catSel) payload.category = catSel; else if (id) payload.category = firebase.firestore.FieldValue.delete();
     const f = cfg.fields || {};
     if (f.description || (f.descriptionFor || []).includes(activeType)) payload.description = $('gi-desc').value.trim();
     if (f.instructions) payload.instructions = $('gi-instructions').value.trim();
@@ -164,6 +177,13 @@ function GradeItems(cfg) {
     if (!payload.title || !payload.courseCode || !payload.dueDate || (!totalOptional() && !(payload.totalMarks > 0))) {
       setMsg('gi-form-msg', 'Please fill in title, course, date and total marks.', 'error'); return;
     }
+    const rub = parseRubric($('gi-rubric').value);
+    if (rub.errors.length) { setMsg('gi-form-msg', 'Rubric: ' + rub.errors.join('; ') + '.', 'error'); return; }
+    if (rub.criteria.length) {
+      if (payload.totalMarks === null || !(payload.totalMarks > 0)) payload.totalMarks = rub.total;
+      else if (Math.abs(rub.total - payload.totalMarks) > 1e-9) { setMsg('gi-form-msg', `Rubric marks add up to ${rub.total}, but the total marks are ${payload.totalMarks}. Make them the same.`, 'error'); return; }
+      payload.rubric = rub.criteria;
+    } else if (id) payload.rubric = [];
     if (mode === 'selected' && !assignTo.length) { setMsg('gi-form-msg', 'Select at least one student, or choose "Entire class".', 'error'); return; }
     const btn = $('gi-save');
     btn.disabled = true; btn.textContent = 'Saving…';
@@ -215,9 +235,10 @@ function GradeItems(cfg) {
     $('gi-marks-title').textContent = `${currentItem.title} — ${currentItem.courseCode}${total ? ` (out of ${total})` : ''}`;
     currentAssignees = resolveAssignees(currentItem, rosterForCourse(ctx.students, currentItem.courseCode, { includeInactive: true }));
     const subs = !!currentItem.allowSubmission;
-    $('gi-marks-head').innerHTML = `<tr><th>Roll No.</th><th>Name</th>${subs ? '<th>Submission</th>' : ''}${isPres() ? '<th>Topic</th><th>Status</th>' : ''}<th>Marks</th><th class="r">%</th><th>Remarks</th></tr>`;
+    const rubric = Array.isArray(currentItem.rubric) && currentItem.rubric.length ? currentItem.rubric : null;
+    $('gi-marks-head').innerHTML = `<tr><th>Roll No.</th><th>Name</th>${subs ? '<th>Submission</th>' : ''}${isPres() ? '<th>Topic</th><th>Status</th>' : ''}${rubric ? rubric.map(c => `<th class="c" title="${h(c.name)}">${h(c.name)} <span class="muted">/${c.max}</span></th>`).join('') : ''}<th>${rubric ? 'Total' : 'Marks'}</th><th class="r">%</th><th>Remarks</th></tr>`;
     const body = $('gi-marks-body');
-    const cols = (isPres() ? 7 : 5) + (subs ? 1 : 0);
+    const cols = (isPres() ? 7 : 5) + (subs ? 1 : 0) + (rubric ? rubric.length : 0);
     body.innerHTML = `<tr><td colspan="${cols}"><div class="empty-state"><span class="loading-dot"></span> Loading…</div></td></tr>`;
     setMsg('gi-marks-msg', '');
     $('gi-template').disabled = $('gi-import').disabled = !total;
@@ -245,12 +266,19 @@ function GradeItems(cfg) {
         ${subs ? `<td>${subCell(subBy[s.id], currentItem)}</td>` : ''}
         ${isPres() ? `<td><input type="text" class="remarks-input m-topic" value="${h(ex.topic || '')}" placeholder="Topic"></td>
           <td><select class="remarks-input m-status" style="min-width:110px;">${statusOpts}</select></td>` : ''}
-        <td><input type="number" class="marks-input m-marks" min="0" ${total ? `max="${total}"` : ''} step="any" value="${ex.marksObtained ?? ''}" ${total ? '' : 'disabled'}></td>
+        ${rubric ? rubric.map((c, i) => `<td class="c"><input type="number" class="marks-input m-crit" data-i="${i}" min="0" max="${c.max}" step="any" aria-label="${h(s.name + ' ' + c.name)}" value="${(ex.rubricScores || [])[i] ?? ''}"></td>`).join('') : ''}
+        <td><input type="number" class="marks-input m-marks" min="0" ${total ? `max="${total}"` : ''} step="any" value="${ex.marksObtained ?? ''}" ${total ? '' : 'disabled'}${rubric ? ' readonly tabindex="-1" title="Added up from the rubric"' : ''} aria-label="${h(s.name)} marks"></td>
         <td class="r mono m-pct"></td>
         <td><input type="text" class="remarks-input m-remarks" value="${h(ex.remarks || '')}"></td>
       </tr>`;
     }).join('');
     body.querySelectorAll('.m-marks').forEach(i => i.addEventListener('input', updateMarksStats));
+    if (rubric) body.querySelectorAll('.m-crit').forEach(i => i.addEventListener('input', () => {
+      const tr = i.closest('tr'), r = rubricTotal(rubric, [...tr.querySelectorAll('.m-crit')].map(x => x.value));
+      tr.querySelectorAll('.m-crit').forEach((x, k) => { x.style.borderColor = r.bad.includes(k) ? 'var(--danger)' : ''; });
+      if (r.total !== null || ![...tr.querySelectorAll('.m-crit')].some(x => x.value !== '')) tr.querySelector('.m-marks').value = r.total ?? '';
+      updateMarksStats();
+    }));
     updateMarksStats();
   };
 
@@ -295,9 +323,17 @@ function GradeItems(cfg) {
         remarks: tr.querySelector('.m-remarks').value.trim()
       };
       if (isPres()) { data.topic = tr.querySelector('.m-topic').value.trim(); data.status = tr.querySelector('.m-status').value; }
+      const crit = [...tr.querySelectorAll('.m-crit')];
+      if (crit.length) {
+        const scores = crit.map(x => (x.value === '' ? null : Number(x.value)));
+        const r = rubricTotal(currentItem.rubric, scores);
+        if (r.bad.length) { bad++; return; }
+        if (r.total !== null) { data.rubricScores = scores; data.marksObtained = r.total; }
+        else if (val === null) data.rubricScores = firebase.firestore.FieldValue.delete();
+      }
       ops.push(b => b.set(db.collection('gradeMarks').doc(`${currentItem.id}__${roll}`), data, { merge: true }));
     });
-    if (bad) { setMsg('gi-marks-msg', `${bad} mark(s) are below 0 or above ${total} — fix the red boxes first.`, 'error'); return; }
+    if (bad) { setMsg('gi-marks-msg', `${bad} mark(s) are below 0 or above the maximum — fix the red boxes first.`, 'error'); return; }
     const btn = $('gi-marks-save');
     btn.disabled = true; btn.textContent = 'Saving…';
     try {

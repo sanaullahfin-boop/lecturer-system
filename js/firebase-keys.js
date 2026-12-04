@@ -19,3 +19,8 @@ const firebaseConfig = {
 };
 
 firebase.initializeApp(firebaseConfig);
+
+// OPTIONAL (v4.3) — extra protection with Firebase App Check.
+// Paste your reCAPTCHA v3 "site key" between the quotes (see the upgrade
+// sheet). Leave it empty ("") to keep App Check switched off.
+const appCheckSiteKey = "";

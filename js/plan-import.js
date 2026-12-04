@@ -295,6 +295,7 @@ const PlanImport = (function () {
   /* ======================= file readers ======================= */
 
   async function readExcel(file) {
+    await loadXlsx();
     const wb = XLSX.read(await file.arrayBuffer(), { cellDates: false });
     const scored = wb.SheetNames.filter(n => !/instruction|legend|help|readme/i.test(n)).map(n => {
       const aoa = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '', raw: true, blankrows: false });
